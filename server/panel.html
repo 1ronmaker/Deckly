@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<title>Deckly</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:"Segoe UI",system-ui,sans-serif;background:#1c1c1e;color:#e8e8ea;display:flex;flex-direction:column}
+#langsw{position:absolute;right:18px;display:flex;gap:4px}#langsw span{cursor:pointer;font-size:12px;padding:4px 9px;border-radius:8px;color:#8e8e93;letter-spacing:0}
+#langsw span.on{background:#2f4a86;color:#fff}
+.titlebar{position:relative;height:46px;background:#2b2b2d;border-bottom:1px solid #111;display:flex;align-items:center;justify-content:center;
+ font-weight:700;letter-spacing:.5px;font-size:15px;flex:none}
+#app{flex:1;display:flex;min-height:0}
+main{flex:1;padding:28px 44px;overflow:auto;display:flex;flex-direction:column}
+main h1{font-size:26px;margin:0 0 4px}
+main .sub{color:#8e8e93;font-size:14px;margin:0 0 18px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px;align-items:center}
+.tab{background:#2a2a2e;border:1px solid #3c3c43;color:#ddd;border-radius:10px;padding:8px 15px;cursor:pointer;font-size:14px}
+.tab:hover{background:#34343a}.tab.on{background:#2f4a86;border-color:#5b8cff;color:#fff}.tab.add{border-style:dashed;color:#8e8e93}
+#grid{display:flex;flex-direction:column;gap:16px;align-items:center;margin:8px 0 6px}
+.row{display:flex;gap:16px;justify-content:center}
+.key{width:124px;height:124px;border-radius:26px;position:relative;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;
+ background:linear-gradient(160deg,#32323a,#1c1c22);box-shadow:0 0 0 3px #26262c;transition:transform .08s,box-shadow .12s;user-select:none;overflow:hidden}
+.key::after{content:"";position:absolute;inset:0;background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(0,0,0,.28));pointer-events:none}
+.key:hover{transform:translateY(-2px)}
+.key.sel{box-shadow:0 0 0 5px #5b8cff,0 0 22px #5b8cff66}
+.key.over{box-shadow:0 0 0 5px #1db954}
+.key.back{opacity:.55;cursor:default}.key.back:hover{transform:none}
+.key img{width:56%;height:56%;object-fit:contain;position:relative;z-index:1;pointer-events:none}
+.key.hasl img{width:46%;height:46%}
+img.mono{filter:grayscale(1) contrast(1.1) brightness(1.15)}
+.key .n{font-size:32px;font-weight:700;color:#ffffff66;position:relative;z-index:1}
+.key .g{font-size:34px;position:relative;z-index:1}
+.key .l{position:relative;z-index:1;font-size:12px;color:#ddd;margin-top:4px;max-width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fold{position:relative;z-index:1;width:74%;aspect-ratio:1;border-radius:20px;background:#ffffff26;border:1px solid #ffffff30;display:grid;
+ grid-template-columns:repeat(3,1fr);gap:4px;padding:8px;align-content:center}
+.fold img,.fold i{width:100%;aspect-ratio:1;border-radius:6px;object-fit:contain;background:#1e1e26;display:block}
+.fold i{background-clip:content-box;padding:4px}
+.key .lp{position:absolute;top:8px;right:10px;z-index:2;font-size:11px;color:#9ab;background:#0006;border-radius:6px;padding:1px 5px}
+.pv{width:84px;height:84px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden;
+ border:1px dashed #4a4a52;cursor:pointer;color:#777;font-size:12px;text-align:center;background:linear-gradient(160deg,#32323a,#1c1c22)}
+.pv img{width:80%;height:80%;object-fit:contain}
+.tools{display:flex;gap:14px;align-items:center;justify-content:center;margin:20px 0 10px;color:#8e8e93;font-size:13px;flex-wrap:wrap}
+button:disabled{opacity:.35;cursor:default}
+.btn{background:#2e2e33;border:1px solid #3c3c43;color:#eee;border-radius:9px;padding:8px 14px;cursor:pointer;font-size:13px}
+.btn:hover:not(:disabled){background:#3a3a40}.btn.danger{color:#ff7b7b}.btn.pri{background:#1db954;border-color:#1db954;color:#000;font-weight:600}
+.btn.sm{padding:5px 10px;font-size:12px}
+#msg{color:#1db954;min-width:90px}
+aside{width:420px;flex:none;background:#242426;border-left:1px solid #111;overflow:auto;padding:22px 22px 30px}
+aside h2{font-size:17px;margin:0 0 18px}
+.hint{color:#8e8e93;font-size:14px;margin-top:40px;text-align:center;line-height:1.6}
+.note{color:#8e8e93;font-size:12.5px;line-height:1.5;margin-top:6px}
+.sec{margin-bottom:20px}
+.sec>label,.lab{display:block;font-size:12px;color:#8e8e93;margin-bottom:8px;text-transform:uppercase;letter-spacing:.6px}
+input,select{background:#2e2e33;border:1px solid #3c3c43;color:#eee;border-radius:9px;padding:9px 11px;font-size:14px;width:100%;outline:none}
+input:focus,select:focus{border-color:#5b8cff}
+input[type=checkbox]{width:auto}
+.iconbox{display:flex;gap:14px;align-items:center}
+.btns{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.two{display:flex;gap:10px;align-items:center}
+.chk{display:flex;gap:7px;align-items:center;cursor:pointer;font-size:13px;color:#ccc;white-space:nowrap}
+.applist{max-height:200px;overflow:auto;margin-top:8px;border:1px solid #3c3c43;border-radius:9px;background:#2a2a2e}
+.applist div{padding:8px 12px;font-size:14px;cursor:pointer;border-bottom:1px solid #333339;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.applist div:hover{background:#3a3a42}.applist div.on{background:#2f4a86}
+.picked{font-size:13px;color:#8e8e93;margin-top:8px;word-break:break-all}
+.sub2{margin-top:10px}
+.foot{display:flex;gap:10px;margin-top:8px}
+.presets{margin:14px 0 4px}.plabel{font-size:12px;color:#8e8e93;margin-bottom:8px}
+#presets{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:flex;align-items:center;gap:8px;background:#2a2a2e;border:1px solid #3c3c43;border-radius:12px;padding:6px 12px 6px 6px;
+ cursor:pointer;font-size:13px;color:#eee}.chip:hover{background:#3a3a42}.chip.off{opacity:.4;pointer-events:none}
+.chip img{width:30px;height:30px;border-radius:8px}.chip.t{padding:6px 12px}.chip.on{background:#2f4a86;border-color:#5b8cff}
+.step{border:1px solid #3c3c43;border-radius:11px;padding:10px;margin-bottom:10px;background:#28282c}
+.step .two{margin-bottom:8px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;margin-top:22px}
+.card{background:#242426;border:1px solid #333339;border-radius:14px;padding:16px 18px}
+.card h3{margin:0 0 12px;font-size:15px}
+.stat{font-size:13px;margin:6px 0}.ok{color:#1db954}.bad{color:#ff8a8a}
+.fld{margin-bottom:10px}
+details summary{cursor:pointer;color:#8e8e93;font-size:13px;margin:10px 0}
+</style>
+<div class="titlebar">DECKLY<div id="langsw"><span data-l="tr" onclick="setLang('tr')">TR</span><span data-l="en" onclick="setLang('en')">EN</span><span data-l="de" onclick="setLang('de')">DE</span><span data-l="pt" onclick="setLang('pt')">PT</span><span data-l="br" onclick="setLang('br')">PT-BR</span></div></div>
+<div id="app">
+ <main>
+  <h1>Deckly</h1>
+  <p class="sub">Switch ekranının önizlemesi. Tuşu seçip sağdan ayarlayın, sürükleyerek yerini değiştirin. Birden fazla sayfa için "+ Sayfa" ekleyin: Switch'te ekranı sağa/sola kaydırınca sayfa değişir (sıra aşağıdaki sekmelerdeki gibidir).</p>
+  <div class="tabs" id="tabs"></div>
+  <div id="grid"></div>
+  <div class="tools">
+   <button class="btn" id="addb" onclick="addKey()">+ Tuş ekle</button><span id="cnt"></span>
+   <label class="chk"><input type="checkbox" id="mono" onchange="setMono(this.checked)">Siyah-beyaz simgeler</label><span id="msg"></span>
+  </div>
+  <div class="presets"><div class="plabel">Hazır kısayollar (tıklayınca bu sayfaya tuş olarak eklenir)</div><div id="presets"></div></div>
+  <div class="cards">
+   <div class="card"><h3>OBS bağlantısı</h3>
+    <div class="note" style="margin:0 0 12px">OBS'te: Araçlar &gt; WebSocket Sunucu Ayarları &gt; "WebSocket sunucusunu etkinleştir". Şifre koyduysanız aşağıya yazın.</div>
+    <div class="two fld"><input id="oh" placeholder="Adres (127.0.0.1)" oninput="setObs()"><input id="op" placeholder="Port (4455)" style="width:110px" oninput="setObs()"></div>
+    <div class="fld"><input id="opw" type="password" placeholder="Şifre (yoksa boş bırakın)" oninput="setObs()"></div>
+    <div class="stat" id="ost">…</div>
+    <button class="btn sm" onclick="refreshObs()">Bağlantıyı dene</button></div>
+   <div class="card"><h3>Bildirimler</h3>
+    <label class="chk" style="margin-bottom:10px"><input type="checkbox" id="ne" onchange="setNotify()">Bilgisayar bildirimlerini Switch'te kısa göster</label>
+    <div class="lab">Gösterilecek uygulamalar (boşsa hepsi)</div>
+    <div id="nsel" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px"></div>
+    <div class="lab">Son bildirim gelen uygulamalar</div>
+    <div id="nsrc" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px"></div>
+    <div class="two"><input id="nadd" placeholder="Uygulama adı yaz (örn: discord)" onkeydown="if(event.key==='Enter')addNotifyApp()">
+     <button class="btn sm" onclick="addNotifyApp()">Ekle</button></div>
+    <div class="foot"><button class="btn sm" onclick="notifyTest()">Deneme bildirimi gönder</button></div></div>
+  </div>
+ </main>
+ <aside id="panel"></aside>
+</div>
+<input type="file" id="file" accept="image/*" hidden>
+<script>
+const H={'X-SD':'1','Content-Type':'application/json'};
+const T={hotkey:'Klavye kısayolu',app:'Uygulama aç',url:'Web adresi aç',run:'Komut çalıştır',write:'Metin yaz',action:'Yerleşik eylem',
+ appvol:'Uygulama sesi',obs:'OBS',seq:'Eylem dizisi (sırayla)',widget:'Sistem göstergesi'};
+const NOLONG=['widget'],INSEQ=Object.keys(T).filter(k=>!['seq','folder','widget'].includes(k));
+const WID={cpu:'İşlemci (CPU) yükü',ram:'Bellek (RAM) kullanımı',gpu:'Ekran kartı (GPU) yükü ve sıcaklığı',net:'Ağ hızı (indirme / yükleme)',batt:'Pil durumu'};
+const OBSK={record:'Kaydı başlat / durdur',stream:'Yayını başlat / durdur',pause:'Kaydı duraklat / sürdür',replay:'Tekrar tamponunu kaydet',scene:'Sahneye geç',mute:'Mikrofon/giriş sustur / aç'};
+const AVM={mute:'Sustur / sesi aç',up:'Sesi artır (%10)',down:'Sesi azalt (%10)'};
+const GL={seq:'⚡',obs:'🎬',appvol:'🔊',widget:'📊'};
+const ROWS=[0,1,1,1,2,2,2,3,3,3], COLS=[0,1,2,3,2,3,3,3,3,3];
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+let data=[],pages=[],cp=-1,apps=[],sel=0,saveT=null,drag=-1,mono=false,presets=[],actions={},cfg={obs:{},notify:{enabled:true,apps:[]}};
+let lang='tr',actionsMap={};
+const plabel=p=>p['label_'+lang]||p.label;
+let obsInfo={connected:false,scenes:[],inputs:[]},audioApps=[],nsrc=[];
+const cur=()=>cp<0?data:pages[cp].macros;
+const maxN=()=>9;
+const E=(h)=>{const d=document.createElement('div');d.innerHTML=h;return d.firstElementChild};
+
+async function load(){
+ const j=await (await fetch('/api/macros')).json();
+ data=j.macros;pages=j.pages||[];mono=j.mono===true;cfg=j.settings||cfg;
+ document.getElementById('mono').checked=mono;
+ try{apps=await (await fetch('/api/apps')).json()}catch(e){}
+ try{const pj=await (await fetch('/api/presets')).json();presets=pj.presets;actions=pj.actions;actionsMap={en:pj.actions_en,de:pj.actions_de,pt:pj.actions_pt,br:pj.actions_br}}catch(e){}
+ if(!cfg.lang){   // ilk acilis: tarayici diline gore sec (yoksa Ingilizce)
+  const n=(navigator.language||'en').toLowerCase();
+  cfg.lang=n.startsWith('tr')?'tr':n.startsWith('de')?'de':n==='pt-br'||n.startsWith('pt-br')?'br':n.startsWith('pt')?'pt':'en';
+  queueSave();
+ }
+ lang=['tr','en','de','pt','br'].includes(cfg.lang)?cfg.lang:'en';
+ try{audioApps=await (await fetch('/api/audioapps')).json()}catch(e){}
+ try{nsrc=await (await fetch('/api/notify/sources')).json()}catch(e){}
+ draw();drawSettings();refreshObs(true);
+}
+function draw(){drawTabs();drawGrid();drawPanel();drawPresets()}
+
+// ---------------------------------------------------------------- sayfalar
+function drawTabs(){
+ const t=document.getElementById('tabs');t.innerHTML='';
+ const mk=(txt,cls,fn)=>{const b=document.createElement('div');b.className='tab '+cls;b.textContent=txt;b.onclick=fn;t.appendChild(b);return b};
+ mk('Ana sayfa',cp<0?'on':'',()=>{cp=-1;sel=0;draw()});
+ pages.forEach((p,i)=>mk(p.name,cp===i?'on':'',()=>{cp=i;sel=0;draw()}));
+ if(pages.length<11)mk('+ Sayfa','add',addPage);
+ if(cp>=0){
+  const n=document.createElement('input');n.value=pages[cp].name;n.style.cssText='width:150px;margin-left:10px';n.maxLength=20;
+  n.oninput=()=>{pages[cp].name=n.value||'Sayfa';t.children[cp+1].textContent=pages[cp].name;queueSave()};t.appendChild(n);
+  const mv=(txt,d)=>{const b=document.createElement('button');b.className='btn sm';b.textContent=txt;b.disabled=cp+d<0||cp+d>=pages.length;
+   b.onclick=()=>{const x=pages.splice(cp,1)[0];pages.splice(cp+d,0,x);cp+=d;draw();queueSave()};t.appendChild(b)};
+  mv('◀',-1);mv('▶',1);
+  const d=document.createElement('button');d.className='btn danger sm';d.textContent='Sayfayı sil';d.onclick=delPage;t.appendChild(d);
+ }
+}
+function addPage(){pages.push({id:'p'+Date.now().toString(36),name:'Sayfa '+(pages.length+1),macros:[]});cp=pages.length-1;sel=0;draw();queueSave()}
+function delPage(){if(!confirm(trans('Bu sayfa ve içindeki tuşlar silinsin mi?')))return;pages.splice(cp,1);cp=-1;sel=0;draw();queueSave()}
+
+// ---------------------------------------------------------------- tuş ızgarası
+function tileHTML(m,k){
+ const hasL=m.show_label&&m.label;
+  let inner=m.icon?`<img class="${mono?'mono':''}" src="${m.icon}">`
+  :m.type==='widget'?`<span class="g">${GL.widget}</span>`:GL[m.type]?`<span class="g">${GL[m.type]}</span>`:`<span class="n">${k+1}</span>`;
+ if(m.type==='widget'&&!m.icon)inner=`<span class="n" style="font-size:22px">${esc((m.value||'cpu').toUpperCase())}</span>`;
+ return inner+(hasL?`<div class="l">${esc(m.label)}</div>`:'')+(m.long_type?'<span class="lp">uzun ⏎</span>':'');
+}
+function drawGrid(){
+ const g=document.getElementById('grid');g.innerHTML='';
+ const L=cur(),n=L.length,c=COLS[Math.min(n,9)]||3;
+ const items=[];L.forEach((m,i)=>items.push(i));
+ for(let i=0;i<items.length;i+=c){
+  const r=document.createElement('div');r.className='row';
+  items.slice(i,i+c).forEach(k=>{
+   const d=document.createElement('div');
+   const m=L[k];
+   d.className='key'+(k===sel?' sel':'')+(m.show_label&&m.label?' hasl':'');d.draggable=true;
+   d.title=(T[m.type]||'')+(m.value&&m.type!=='seq'?': '+m.value:'');
+   d.innerHTML=tileHTML(m,k);
+   d.onclick=()=>{sel=k;draw()};
+   d.ondragstart=e=>{drag=k;e.dataTransfer.effectAllowed='move'};
+   d.ondragover=e=>{e.preventDefault();d.classList.add('over')};
+   d.ondragleave=()=>d.classList.remove('over');
+   d.ondrop=e=>{e.preventDefault();if(drag>=0&&drag!==k){const [x]=L.splice(drag,1);L.splice(k,0,x);sel=k;draw();queueSave()}drag=-1};
+   r.appendChild(d);
+  });
+  g.appendChild(r);
+ }
+ document.getElementById('cnt').textContent=n+' / 9 tuş';
+ document.getElementById('addb').disabled=L.length>=maxN();
+}
+
+// ---------------------------------------------------------------- hazır kısayollar
+function drawPresets(){
+ const box=document.getElementById('presets');if(!box)return;
+ const full=cur().length>=maxN();
+ box.innerHTML=presets.map((p,i)=>`<div class="chip ${full?'off':''}" data-i="${i}"><img src="${p.icon}">${esc(plabel(p))}</div>`).join('');
+ box.querySelectorAll('.chip').forEach(c=>c.onclick=()=>addPreset(presets[+c.dataset.i]));
+}
+const newMacro=o=>Object.assign({label:'',color:'#34495e',type:'hotkey',value:'',icon:'',show_label:false,long_type:'',long_value:''},o);
+function addPreset(p){const L=cur();if(L.length>=maxN())return;
+ L.push(newMacro({label:plabel(p).slice(0,24),color:p.color,type:p.type,value:p.value,icon:p.icon}));sel=L.length-1;draw();queueSave()}
+function addKey(){const L=cur();if(L.length>=maxN())return;L.push(newMacro({}));sel=L.length-1;draw();queueSave()}
+function delKey(){const L=cur();if(L.length<=(cp<0?1:0))return;L.splice(sel,1);sel=Math.max(0,Math.min(sel,L.length-1));draw();queueSave()}
+
+// ---------------------------------------------------------------- değer düzenleyicileri
+function selectEl(opts,curv,on){
+ const s=document.createElement('select');
+ s.innerHTML=opts.map(([k,v])=>`<option value="${esc(k)}" ${k===curv?'selected':''}>${esc(v)}</option>`).join('');
+ s.onchange=()=>on(s.value);return s;
+}
+function textEl(val,ph,on){const i=document.createElement('input');i.value=val;i.placeholder=ph||'';i.oninput=()=>on(i.value);return i}
+function typeOpts(list){return list.map(k=>[k,T[k]])}
+
+// Bir eylem turu icin deger duzenleyicisi. set(yeniDeger) degeri kaydeder.
+function editor(type,val,set,onApp){
+ const w=document.createElement('div');
+ if(type==='hotkey')w.appendChild(textEl(val,'örn: ctrl+shift+m',set));
+ else if(type==='write')w.appendChild(textEl(val,'Yazılacak metin',set));
+ else if(type==='run')w.appendChild(textEl(val,'Komut (örn: notepad.exe)',set));
+ else if(type==='url')w.appendChild(textEl(val,'https://...',set));
+ else if(type==='action')w.appendChild(selectEl([['','Seçin...'],...Object.entries(actionsMap[lang]||actions)],val,set));
+ else if(type==='widget')w.appendChild(selectEl(Object.entries(WID),val||'cpu',v=>{set(v);drawGrid()}));
+ else if(type==='app'){
+  const q=textEl('','Uygulama ara...',()=>render()),lst=document.createElement('div'),pk=document.createElement('div');
+  lst.className='applist';pk.className='picked';w.append(q,lst,pk);
+  function render(){
+   const f=q.value.toLowerCase(),list=apps.filter(a=>a.name.toLowerCase().includes(f)).slice(0,80);
+   lst.innerHTML=list.map(a=>`<div class="${a.path===val?'on':''}" data-i="${apps.indexOf(a)}">${esc(a.name)}</div>`).join('')||'<div>Bulunamadı</div>';
+   lst.querySelectorAll('div[data-i]').forEach(d=>d.onclick=()=>{const a=apps[+d.dataset.i];val=a.path;set(a.path);render();if(onApp)onApp(a)});
+   const c=apps.find(a=>a.path===val);pk.textContent=val?('Seçili: '+(c?c.name:val)):'';
+  }
+  render();
+ }
+ else if(type==='appvol'){
+  const [proc='',mode='mute']=val.split('|');let P=proc,M=mode||'mute';
+  const id='dl'+Math.random().toString(36).slice(2),inp=textEl(P,'Uygulama (örn: discord.exe)',v=>{P=v;set(P+'|'+M)});
+  inp.setAttribute('list',id);
+  const dl=document.createElement('datalist');dl.id=id;dl.innerHTML=audioApps.map(a=>`<option value="${esc(a)}">`).join('');
+  const sub=document.createElement('div');sub.className='sub2';sub.appendChild(selectEl(Object.entries(AVM),M,v=>{M=v;set(P+'|'+M)}));
+  const nt=E('<div class="note">Uygulama ses çıkarıyorsa listede görünür (sesi açık olan uygulamalar).</div>');
+  w.append(inp,dl,sub,nt);if(!val)set('|mute');
+ }
+ else if(type==='obs'){
+  let [k='record',a='']=val.split(':');if(!OBSK[k])k='record';
+  const st=document.createElement('div');st.className='note';
+  st.innerHTML=obsInfo.connected?'<span class="ok">OBS bağlı</span>':'<span class="bad">OBS bağlı değil</span> — '+esc(obsInfo.error||'');
+  const bt=document.createElement('button');bt.className='btn sm';bt.textContent='Yenile (sahneleri getir)';bt.style.marginTop='8px';bt.onclick=()=>refreshObs();
+  const sub=document.createElement('div');sub.className='sub2';
+  const apply=()=>set(k+((k==='scene'||k==='mute')?':'+a:''));
+  const renderSub=()=>{
+   sub.innerHTML='';
+   if(k==='scene'||k==='mute'){
+    const L=k==='scene'?obsInfo.scenes:obsInfo.inputs;
+    if(L.length)sub.appendChild(selectEl([['',k==='scene'?'Sahne seçin...':'Giriş seçin...'],...L.map(x=>[x,x])],a,v=>{a=v;apply()}));
+    else sub.appendChild(textEl(a,k==='scene'?'Sahne adı':'Giriş adı (örn: Mikrofon/Aux)',v=>{a=v;apply()}));
+   }
+  };
+  w.appendChild(selectEl(Object.entries(OBSK),k,v=>{k=v;a='';apply();renderSub()}));
+  renderSub();w.append(sub,st,bt);if(!val)apply();
+ }
+ else if(type==='seq'){
+  let steps=[];try{steps=JSON.parse(val||'[]')}catch(e){}if(!Array.isArray(steps))steps=[];
+  const save=()=>set(JSON.stringify(steps));
+  const box=document.createElement('div');
+  const render=()=>{
+   box.innerHTML='';
+   steps.forEach((s,i)=>{
+    const d=document.createElement('div');d.className='step';
+    const top=document.createElement('div');top.className='two';
+    top.appendChild(selectEl(typeOpts(INSEQ),s.type||'hotkey',v=>{s.type=v;s.value='';save();render()}));
+    const del=document.createElement('button');del.className='btn sm danger';del.textContent='✕';del.onclick=()=>{steps.splice(i,1);save();render()};top.appendChild(del);
+    d.appendChild(top);
+    d.appendChild(editor(s.type||'hotkey',s.value||'',v=>{s.value=v;save()}));
+    const wt=document.createElement('div');wt.className='two sub2';
+    wt.innerHTML='<span class="note" style="margin:0;white-space:nowrap">Sonra bekle (ms):</span>';
+    const wi=textEl(s.wait||'','0',v=>{s.wait=parseInt(v)||0;save()});wi.style.width='100px';wt.appendChild(wi);d.appendChild(wt);
+    box.appendChild(d);
+   });
+   const add=document.createElement('button');add.className='btn sm';add.textContent='+ Adım ekle';
+   add.onclick=()=>{if(steps.length>=30)return;steps.push({type:'hotkey',value:'',wait:300});save();render()};box.appendChild(add);
+  };
+  render();w.appendChild(box);
+ }
+ return w;
+}
+
+// ---------------------------------------------------------------- sağ ayar paneli
+function drawPanel(){
+ const p=document.getElementById('panel'),m=cur()[sel];
+ p.innerHTML='';
+ if(!m){p.innerHTML='<div class="hint">Ayarlamak için soldaki bir tuşu seçin'+(cp>=0?' ya da "+ Tuş ekle" ile bu sayfaya tuş ekleyin':'')+'.</div>';return}
+ const head=document.createElement('h2');head.textContent=(cp>=0?pages[cp].name+' · ':'')+'Tuş '+(sel+1);p.appendChild(head);
+ const sec=(lab,...kids)=>{const s=document.createElement('div');s.className='sec';if(lab){const l=document.createElement('label');l.textContent=lab;s.appendChild(l)}kids.forEach(k=>s.appendChild(k));p.appendChild(s);return s};
+
+ // simge
+ const ib=E(`<div class="iconbox"><div class="pv" onclick="pickIcon()">${m.icon?`<img class="${mono?'mono':''}" src="${m.icon}">`:'Simge ekle'}</div>
+  <div class="btns"><button class="btn" onclick="pickIcon()">Simge yükle</button>${m.icon?'<button class="btn" onclick="rmIcon()">Simgeyi kaldır</button>':''}</div></div>`);
+ sec('Simge',ib);
+ if(!m.icon&&['seq','obs','appvol','widget'].includes(m.type)){const n=E('<div class="note">Simge yüklemezseniz bu tür için otomatik bir simge kullanılır.</div>');ib.parentElement.appendChild(n)}
+
+ // etiket
+ const lab=textEl(m.label,'Tuş adı (örn: Mikrofon)',v=>{m.label=v.slice(0,24);drawGrid();queueSave()});lab.maxLength=24;
+ const row=document.createElement('div');row.className='two';row.appendChild(lab);
+ const cl=document.createElement('label');cl.className='chk';cl.innerHTML=`<input type="checkbox" ${m.show_label?'checked':''}>Tuşta göster`;
+ cl.firstChild.onchange=e=>{m.show_label=e.target.checked;drawGrid();queueSave()};row.appendChild(cl);
+ sec('Etiket (simgenin altında küçük yazı)',row);
+
+ // islev
+ const ts=selectEl(typeOpts(Object.keys(T)),m.type,v=>{m.type=v;m.value='';if(NOLONG.includes(v)){m.long_type='';m.long_value=''}draw();queueSave()});
+ const onApp=a=>{fetch('/api/icon',{method:'POST',headers:H,body:JSON.stringify({path:a.path})}).then(r=>r.json()).then(r=>{if(r.icon){m.icon=r.icon;draw();queueSave()}}).catch(()=>{})};
+ const s1=sec('İşlev',ts);
+ const ed=editor(m.type,m.value,v=>{m.value=v;drawGrid();queueSave()},m.type==='app'?onApp:null);ed.className='sub2';s1.appendChild(ed);
+ 
+ // uzun basma
+ if(!NOLONG.includes(m.type)){
+  const lt=selectEl([['','Yok'],...typeOpts(Object.keys(T).filter(k=>!NOLONG.includes(k)))],m.long_type,v=>{m.long_type=v;m.long_value='';draw();queueSave()});
+  const s2=sec('Uzun basma (tuşa 0,6 sn basılı tutunca)',lt);
+  if(m.long_type){const e2=editor(m.long_type,m.long_value,v=>{m.long_value=v;queueSave()});e2.className='sub2';s2.appendChild(e2)}
+ }
+
+ // renk
+ const cr=E(`<div class="two"><input type="color" value="${m.color}" style="width:52px;padding:2px"><span class="note" style="margin:0">Simge yokken ve vurgularda kullanılır</span></div>`);
+ cr.firstChild.oninput=e=>{m.color=e.target.value;queueSave()};
+ sec('Renk',cr);
+
+ const ft=E(`<div class="foot"><button class="btn pri">Dene</button><button class="btn danger" ${(cp<0&&cur().length<=1)?'disabled':''}>Tuşu sil</button></div>`);
+ ft.children[0].onclick=testKey;ft.children[1].onclick=delKey;p.appendChild(ft);
+}
+
+// ---------------------------------------------------------------- islemler
+function setMono(v){mono=v;draw();queueSave()}
+function rmIcon(){cur()[sel].icon='';draw();queueSave()}
+function pickIcon(){const f=document.getElementById('file');f.value='';f.click()}
+document.getElementById('file').onchange=e=>{
+ const f=e.target.files[0];if(!f)return;const img=new Image(),L=cur(),k=sel;
+ img.onload=()=>{const S=256,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');
+  const s=Math.min(S/img.width,S/img.height);
+  x.drawImage(img,(S-img.width*s)/2,(S-img.height*s)/2,img.width*s,img.height*s);
+  L[k].icon=c.toDataURL('image/png');draw();queueSave()};
+ img.src=URL.createObjectURL(f)};
+async function testKey(){
+ await save();const m=cur()[sel];
+ if(m.type==='widget')return;
+ fetch('/api/run',{method:'POST',headers:H,body:JSON.stringify({macro:m})});
+}
+function queueSave(){clearTimeout(saveT);saveT=setTimeout(save,500)}
+async function save(){clearTimeout(saveT);
+ await fetch('/api/macros',{method:'POST',headers:H,body:JSON.stringify({macros:data,pages:pages,mono:mono,settings:cfg})});
+ const m=document.getElementById('msg');m.textContent='Kaydedildi ✓';setTimeout(()=>m.textContent='',1800)}
+
+// ---------------------------------------------------------------- ayarlar: OBS + bildirimler
+function drawSettings(){
+ const o=cfg.obs||{};
+ document.getElementById('oh').value=o.host||'127.0.0.1';
+ document.getElementById('op').value=o.port||4455;
+ document.getElementById('opw').value=o.password||'';
+ const n=cfg.notify||{enabled:true,apps:[]};
+ document.getElementById('ne').checked=n.enabled!==false;
+ drawNotify();
+}
+function setObs(){cfg.obs={host:document.getElementById('oh').value.trim(),port:parseInt(document.getElementById('op').value)||4455,
+  password:document.getElementById('opw').value};queueSave()}
+async function refreshObs(quiet){
+ const st=document.getElementById('ost');st.textContent='Deneniyor…';st.className='stat';
+ if(!quiet)await save();
+ try{obsInfo=await (await fetch('/api/obs')).json()}catch(e){}
+ st.innerHTML=obsInfo.connected?`<span class="ok">Bağlı</span> · ${obsInfo.scenes.length} sahne, ${obsInfo.inputs.length} giriş`:`<span class="bad">Bağlı değil</span><br><span class="note">${esc(obsInfo.error||'')}</span>`;
+ drawPanel();
+}
+function setNotify(){cfg.notify=cfg.notify||{apps:[]};cfg.notify.enabled=document.getElementById('ne').checked;queueSave()}
+function drawNotify(){
+ const apps=cfg.notify.apps||[];
+ const sel=document.getElementById('nsel');
+ sel.innerHTML=apps.length?'':'<span class="note" style="margin:0">Hepsi gösterilir</span>';
+ apps.forEach((a,i)=>{const c=E(`<div class="chip t on">${esc(a)} ✕</div>`);c.onclick=()=>{apps.splice(i,1);drawNotify();queueSave()};sel.appendChild(c)});
+ const src=document.getElementById('nsrc');src.innerHTML='';
+ nsrc.forEach(s=>{const key=s.name.toLowerCase();if(apps.includes(key))return;const c=E(`<div class="chip t">${esc(s.name)}</div>`);
+  c.onclick=()=>{apps.push(key);drawNotify();queueSave()};src.appendChild(c)});
+ if(!src.children.length)src.innerHTML='<span class="note" style="margin:0">Henüz bildirim görülmedi</span>';
+}
+function addNotifyApp(){const i=document.getElementById('nadd'),v=i.value.trim().toLowerCase();if(!v)return;
+ cfg.notify.apps=cfg.notify.apps||[];if(!cfg.notify.apps.includes(v))cfg.notify.apps.push(v);i.value='';drawNotify();queueSave()}
+async function notifyTest(){await save();fetch('/api/notify/test',{method:'POST',headers:H})}
+// ---------------------------------------------------------------- dil (TR / EN)
+const EN={
+'Switch ekranının önizlemesi. Tuşu seçip sağdan ayarlayın, sürükleyerek yerini değiştirin. Birden fazla sayfa için "+ Sayfa" ekleyin: Switch\'te ekranı sağa/sola kaydırınca sayfa değişir (sıra aşağıdaki sekmelerdeki gibidir).':'Preview of the Switch screen. Select a key and set it up on the right; drag keys to reorder. Add "+ Page" for more pages: swiping left/right on the Switch changes the page (same order as the tabs below).',
+'+ Tuş ekle':'+ Add key','Siyah-beyaz simgeler':'Black & white icons','Kaydedildi ✓':'Saved ✓',
+'Hazır kısayollar (tıklayınca bu sayfaya tuş olarak eklenir)':'Ready-made shortcuts (click to add as a key on this page)',
+'OBS bağlantısı':'OBS connection',
+'OBS\'te: Araçlar > WebSocket Sunucu Ayarları > "WebSocket sunucusunu etkinleştir". Şifre koyduysanız aşağıya yazın.':'In OBS: Tools > WebSocket Server Settings > "Enable WebSocket server". Enter the password below if you set one.',
+'Bağlantıyı dene':'Test connection','Bağlı':'Connected','Bildirimler':'Notifications',
+'Bilgisayar bildirimlerini Switch\'te kısa göster':'Briefly show computer notifications on the Switch',
+'Gösterilecek uygulamalar (boşsa hepsi)':'Apps to show (all if empty)','Son bildirim gelen uygulamalar':'Apps that recently sent notifications',
+'Ekle':'Add','Deneme bildirimi gönder':'Send test notification','Hepsi gösterilir':'All are shown','Henüz bildirim görülmedi':'No notifications seen yet',
+'Ana sayfa':'Main page','+ Sayfa':'+ Page','Sayfayı sil':'Delete page','Bu sayfa ve içindeki tuşlar silinsin mi?':'Delete this page and its keys?',
+'Klavye kısayolu':'Keyboard shortcut','Uygulama aç':'Open app','Web adresi aç':'Open web address','Komut çalıştır':'Run command','Metin yaz':'Type text',
+'Yerleşik eylem':'Built-in action','Uygulama sesi':'App volume','Eylem dizisi (sırayla)':'Action sequence (in order)','Sistem göstergesi':'System gauge',
+'İşlemci (CPU) yükü':'Processor (CPU) load','Bellek (RAM) kullanımı':'Memory (RAM) usage','Ekran kartı (GPU) yükü ve sıcaklığı':'Graphics card (GPU) load & temperature',
+'Ağ hızı (indirme / yükleme)':'Network speed (down / up)','Pil durumu':'Battery status',
+'Kaydı başlat / durdur':'Start / stop recording','Yayını başlat / durdur':'Start / stop streaming','Kaydı duraklat / sürdür':'Pause / resume recording',
+'Tekrar tamponunu kaydet':'Save replay buffer','Sahneye geç':'Switch to scene','Mikrofon/giriş sustur / aç':'Mute / unmute microphone/input',
+'Sustur / sesi aç':'Mute / unmute','Sesi artır (%10)':'Volume up (10%)','Sesi azalt (%10)':'Volume down (10%)',
+'Ayarlamak için soldaki bir tuşu seçin.':'Select a key on the left to set it up.',
+'Ayarlamak için soldaki bir tuşu seçin ya da "+ Tuş ekle" ile bu sayfaya tuş ekleyin.':'Select a key on the left, or use "+ Add key" to add one to this page.',
+'Simge':'Icon','Simge ekle':'Add icon','Simge yükle':'Upload icon','Simgeyi kaldır':'Remove icon',
+'Simge yüklemezseniz bu tür için otomatik bir simge kullanılır.':'If you do not upload an icon, an automatic one is used for this type.',
+'Tuş adı (örn: Mikrofon)':'Key name (e.g. Microphone)','Tuşta göster':'Show on key','Etiket (simgenin altında küçük yazı)':'Label (small text under the icon)',
+'İşlev':'Function','Yok':'None','Uzun basma (tuşa 0,6 sn basılı tutunca)':'Long press (hold the key for 0.6 s)','Renk':'Color',
+'Simge yokken ve vurgularda kullanılır':'Used when there is no icon and for highlights','Dene':'Test','Tuşu sil':'Delete key',
+'örn: ctrl+shift+m':'e.g. ctrl+shift+m','Yazılacak metin':'Text to type','Komut (örn: notepad.exe)':'Command (e.g. notepad.exe)','Seçin...':'Select...',
+'Uygulama ara...':'Search apps...','Bulunamadı':'Not found','Uygulama (örn: discord.exe)':'App (e.g. discord.exe)',
+'Uygulama ses çıkarıyorsa listede görünür (sesi açık olan uygulamalar).':'An app appears in the list while it is producing sound.',
+'OBS bağlı':'OBS connected','OBS bağlı değil':'OBS not connected','Yenile (sahneleri getir)':'Refresh (load scenes)',
+'Sahne seçin...':'Select scene...','Giriş seçin...':'Select input...','Sahne adı':'Scene name','Giriş adı (örn: Mikrofon/Aux)':'Input name (e.g. Mic/Aux)',
+'Sonra bekle (ms):':'Then wait (ms):','+ Adım ekle':'+ Add step',
+'Mikrofonu aç/kapat':'Toggle microphone mute','Bilgisayar sesini aç/kapat':'Toggle PC sound mute',
+'Adres (127.0.0.1)':'Address (127.0.0.1)','Port (4455)':'Port (4455)','Şifre (yoksa boş bırakın)':'Password (leave empty if none)',
+'Uygulama adı yaz (örn: discord)':'Type an app name (e.g. discord)','Deneniyor…':'Trying…','Bağlı değil':'Not connected',
+'OBS kapali ya da WebSocket sunucusu acik degil (OBS > Araclar > WebSocket Sunucu Ayarlari)':'OBS is closed or its WebSocket server is off (OBS > Tools > WebSocket Server Settings)',
+'uzun ⏎':'long ⏎'
+};
+const DE={
+'Switch ekranının önizlemesi. Tuşu seçip sağdan ayarlayın, sürükleyerek yerini değiştirin. Birden fazla sayfa için "+ Sayfa" ekleyin: Switch\'te ekranı sağa/sola kaydırınca sayfa değişir (sıra aşağıdaki sekmelerdeki gibidir).':'Vorschau des Switch-Bildschirms. Taste auswählen und rechts einstellen; Tasten per Ziehen neu anordnen. Für mehr Seiten „+ Seite“ hinzufügen: Wischen auf der Switch wechselt die Seite (gleiche Reihenfolge wie die Reiter unten).',
+'+ Tuş ekle':'+ Taste hinzufügen','Siyah-beyaz simgeler':'Schwarz-weiße Symbole','Kaydedildi ✓':'Gespeichert ✓',
+'Hazır kısayollar (tıklayınca bu sayfaya tuş olarak eklenir)':'Fertige Kurzbefehle (Klick fügt sie als Taste auf dieser Seite hinzu)',
+'OBS bağlantısı':'OBS-Verbindung',
+'OBS\'te: Araçlar > WebSocket Sunucu Ayarları > "WebSocket sunucusunu etkinleştir". Şifre koyduysanız aşağıya yazın.':'In OBS: Werkzeuge > WebSocket-Servereinstellungen > „WebSocket-Server aktivieren“. Passwort unten eintragen, falls gesetzt.',
+'Bağlantıyı dene':'Verbindung testen','Bağlı':'Verbunden','Bildirimler':'Benachrichtigungen',
+'Bilgisayar bildirimlerini Switch\'te kısa göster':'Computer-Benachrichtigungen kurz auf der Switch anzeigen',
+'Gösterilecek uygulamalar (boşsa hepsi)':'Anzuzeigende Apps (leer = alle)','Son bildirim gelen uygulamalar':'Apps mit letzten Benachrichtigungen',
+'Ekle':'Hinzufügen','Deneme bildirimi gönder':'Testbenachrichtigung senden','Hepsi gösterilir':'Alle werden angezeigt','Henüz bildirim görülmedi':'Noch keine Benachrichtigungen gesehen',
+'Ana sayfa':'Startseite','+ Sayfa':'+ Seite','Sayfayı sil':'Seite löschen','Bu sayfa ve içindeki tuşlar silinsin mi?':'Diese Seite und ihre Tasten löschen?',
+'Klavye kısayolu':'Tastenkombination','Uygulama aç':'App öffnen','Web adresi aç':'Webadresse öffnen','Komut çalıştır':'Befehl ausführen','Metin yaz':'Text eingeben',
+'Yerleşik eylem':'Integrierte Aktion','Uygulama sesi':'App-Lautstärke','Eylem dizisi (sırayla)':'Aktionsfolge (der Reihe nach)','Sistem göstergesi':'Systemanzeige',
+'İşlemci (CPU) yükü':'Prozessor-(CPU-)Last','Bellek (RAM) kullanımı':'Speicher-(RAM-)Nutzung','Ekran kartı (GPU) yükü ve sıcaklığı':'Grafikkarten-(GPU-)Last und Temperatur',
+'Ağ hızı (indirme / yükleme)':'Netzwerkgeschwindigkeit (Down / Up)','Pil durumu':'Akkustatus',
+'Kaydı başlat / durdur':'Aufnahme starten / stoppen','Yayını başlat / durdur':'Stream starten / stoppen','Kaydı duraklat / sürdür':'Aufnahme pausieren / fortsetzen',
+'Tekrar tamponunu kaydet':'Replay-Puffer speichern','Sahneye geç':'Zu Szene wechseln','Mikrofon/giriş sustur / aç':'Mikrofon/Eingang stummschalten / aufheben',
+'Sustur / sesi aç':'Stummschalten / aufheben','Sesi artır (%10)':'Lauter (10 %)','Sesi azalt (%10)':'Leiser (10 %)',
+'Ayarlamak için soldaki bir tuşu seçin.':'Wähle links eine Taste zum Einstellen.',
+'Ayarlamak için soldaki bir tuşu seçin ya da "+ Tuş ekle" ile bu sayfaya tuş ekleyin.':'Wähle links eine Taste oder füge mit „+ Taste hinzufügen“ eine zu dieser Seite hinzu.',
+'Simge':'Symbol','Simge ekle':'Symbol hinzufügen','Simge yükle':'Symbol hochladen','Simgeyi kaldır':'Symbol entfernen',
+'Simge yüklemezseniz bu tür için otomatik bir simge kullanılır.':'Ohne eigenes Symbol wird für diesen Typ automatisch eines verwendet.',
+'Tuş adı (örn: Mikrofon)':'Tastenname (z. B. Mikrofon)','Tuşta göster':'Auf Taste anzeigen','Etiket (simgenin altında küçük yazı)':'Beschriftung (kleiner Text unter dem Symbol)',
+'İşlev':'Funktion','Yok':'Keine','Uzun basma (tuşa 0,6 sn basılı tutunca)':'Langer Druck (Taste 0,6 s halten)','Renk':'Farbe',
+'Simge yokken ve vurgularda kullanılır':'Wird ohne Symbol und für Hervorhebungen verwendet','Dene':'Testen','Tuşu sil':'Taste löschen',
+'örn: ctrl+shift+m':'z. B. ctrl+shift+m','Yazılacak metin':'Einzugebender Text','Komut (örn: notepad.exe)':'Befehl (z. B. notepad.exe)','Seçin...':'Auswählen...',
+'Uygulama ara...':'Apps suchen...','Bulunamadı':'Nicht gefunden','Uygulama (örn: discord.exe)':'App (z. B. discord.exe)',
+'Uygulama ses çıkarıyorsa listede görünür (sesi açık olan uygulamalar).':'Eine App erscheint in der Liste, solange sie Ton ausgibt.',
+'OBS bağlı':'OBS verbunden','OBS bağlı değil':'OBS nicht verbunden','Yenile (sahneleri getir)':'Aktualisieren (Szenen laden)',
+'Sahne seçin...':'Szene auswählen...','Giriş seçin...':'Eingang auswählen...','Sahne adı':'Szenenname','Giriş adı (örn: Mikrofon/Aux)':'Eingangsname (z. B. Mic/Aux)',
+'Sonra bekle (ms):':'Danach warten (ms):','+ Adım ekle':'+ Schritt hinzufügen',
+'Mikrofonu aç/kapat':'Mikrofon stummschalten / aufheben','Bilgisayar sesini aç/kapat':'PC-Ton stummschalten / aufheben',
+'Adres (127.0.0.1)':'Adresse (127.0.0.1)','Port (4455)':'Port (4455)','Şifre (yoksa boş bırakın)':'Passwort (leer lassen, falls keins)',
+'Uygulama adı yaz (örn: discord)':'App-Namen eingeben (z. B. discord)','Deneniyor…':'Versuche…','Bağlı değil':'Nicht verbunden',
+'OBS kapali ya da WebSocket sunucusu acik degil (OBS > Araclar > WebSocket Sunucu Ayarlari)':'OBS ist geschlossen oder der WebSocket-Server ist aus (OBS > Werkzeuge > WebSocket-Servereinstellungen)',
+'uzun ⏎':'lang ⏎'
+};
+const RXDE=[[/^(\d+) \/ 9 tuş$/,'$1 / 9 Tasten'],[/^Tuş (\d+)$/,'Taste $1'],[/^(.+) · Tuş (\d+)$/,'$1 · Taste $2'],[/^Seçili: (.+)$/,'Ausgewählt: $1'],
+ [/^Sayfa (\d+)$/,'Seite $1'],[/^· (\d+) sahne, (\d+) giriş$/,'· $1 Szenen, $2 Eingänge']];
+const PT={
+'Switch ekranının önizlemesi. Tuşu seçip sağdan ayarlayın, sürükleyerek yerini değiştirin. Birden fazla sayfa için "+ Sayfa" ekleyin: Switch\'te ekranı sağa/sola kaydırınca sayfa değişir (sıra aşağıdaki sekmelerdeki gibidir).':'Pré-visualização do ecrã da Switch. Selecione uma tecla e configure-a à direita; arraste as teclas para as reordenar. Para mais páginas, adicione "+ Página": deslizar para a esquerda/direita na Switch muda de página (na mesma ordem dos separadores abaixo).',
+'+ Tuş ekle':'+ Adicionar tecla','Siyah-beyaz simgeler':'Ícones a preto e branco','Kaydedildi ✓':'Guardado ✓',
+'Hazır kısayollar (tıklayınca bu sayfaya tuş olarak eklenir)':'Atalhos prontos (clique para adicionar como tecla nesta página)',
+'OBS bağlantısı':'Ligação ao OBS',
+'OBS\'te: Araçlar > WebSocket Sunucu Ayarları > "WebSocket sunucusunu etkinleştir". Şifre koyduysanız aşağıya yazın.':'No OBS: Ferramentas > Definições do Servidor WebSocket > "Ativar servidor WebSocket". Se definiu uma palavra-passe, escreva-a abaixo.',
+'Bağlantıyı dene':'Testar ligação','Bağlı':'Ligado','Bildirimler':'Notificações',
+'Bilgisayar bildirimlerini Switch\'te kısa göster':'Mostrar brevemente na Switch as notificações do computador',
+'Gösterilecek uygulamalar (boşsa hepsi)':'Aplicações a mostrar (vazio = todas)','Son bildirim gelen uygulamalar':'Aplicações com notificações recentes',
+'Ekle':'Adicionar','Deneme bildirimi gönder':'Enviar notificação de teste','Hepsi gösterilir':'Todas são mostradas','Henüz bildirim görülmedi':'Ainda não foram vistas notificações',
+'Ana sayfa':'Página principal','+ Sayfa':'+ Página','Sayfayı sil':'Eliminar página','Bu sayfa ve içindeki tuşlar silinsin mi?':'Eliminar esta página e as suas teclas?',
+'Klavye kısayolu':'Atalho de teclado','Uygulama aç':'Abrir aplicação','Web adresi aç':'Abrir endereço web','Komut çalıştır':'Executar comando','Metin yaz':'Escrever texto',
+'Yerleşik eylem':'Ação integrada','Uygulama sesi':'Volume da aplicação','Eylem dizisi (sırayla)':'Sequência de ações (por ordem)','Sistem göstergesi':'Indicador do sistema',
+'İşlemci (CPU) yükü':'Carga do processador (CPU)','Bellek (RAM) kullanımı':'Utilização da memória (RAM)','Ekran kartı (GPU) yükü ve sıcaklığı':'Carga e temperatura da placa gráfica (GPU)',
+'Ağ hızı (indirme / yükleme)':'Velocidade da rede (receção / envio)','Pil durumu':'Estado da bateria',
+'Kaydı başlat / durdur':'Iniciar / parar gravação','Yayını başlat / durdur':'Iniciar / parar transmissão','Kaydı duraklat / sürdür':'Pausar / retomar gravação',
+'Tekrar tamponunu kaydet':'Guardar buffer de repetição','Sahneye geç':'Mudar para a cena','Mikrofon/giriş sustur / aç':'Silenciar / ativar microfone/entrada',
+'Sustur / sesi aç':'Silenciar / ativar som','Sesi artır (%10)':'Aumentar volume (10%)','Sesi azalt (%10)':'Diminuir volume (10%)',
+'Ayarlamak için soldaki bir tuşu seçin.':'Selecione uma tecla à esquerda para a configurar.',
+'Ayarlamak için soldaki bir tuşu seçin ya da "+ Tuş ekle" ile bu sayfaya tuş ekleyin.':'Selecione uma tecla à esquerda ou use "+ Adicionar tecla" para juntar uma a esta página.',
+'Simge':'Ícone','Simge ekle':'Adicionar ícone','Simge yükle':'Carregar ícone','Simgeyi kaldır':'Remover ícone',
+'Simge yüklemezseniz bu tür için otomatik bir simge kullanılır.':'Se não carregar um ícone, é usado um automático para este tipo.',
+'Tuş adı (örn: Mikrofon)':'Nome da tecla (ex.: Microfone)','Tuşta göster':'Mostrar na tecla','Etiket (simgenin altında küçük yazı)':'Legenda (texto pequeno por baixo do ícone)',
+'İşlev':'Função','Yok':'Nenhuma','Uzun basma (tuşa 0,6 sn basılı tutunca)':'Pressão longa (manter a tecla 0,6 s)','Renk':'Cor',
+'Simge yokken ve vurgularda kullanılır':'Usada sem ícone e para destaques','Dene':'Testar','Tuşu sil':'Eliminar tecla',
+'örn: ctrl+shift+m':'ex.: ctrl+shift+m','Yazılacak metin':'Texto a escrever','Komut (örn: notepad.exe)':'Comando (ex.: notepad.exe)','Seçin...':'Selecionar...',
+'Uygulama ara...':'Pesquisar aplicações...','Bulunamadı':'Não encontrado','Uygulama (örn: discord.exe)':'Aplicação (ex.: discord.exe)',
+'Uygulama ses çıkarıyorsa listede görünür (sesi açık olan uygulamalar).':'Uma aplicação aparece na lista enquanto estiver a emitir som.',
+'OBS bağlı':'OBS ligado','OBS bağlı değil':'OBS não ligado','Yenile (sahneleri getir)':'Atualizar (carregar cenas)',
+'Sahne seçin...':'Selecionar cena...','Giriş seçin...':'Selecionar entrada...','Sahne adı':'Nome da cena','Giriş adı (örn: Mikrofon/Aux)':'Nome da entrada (ex.: Mic/Aux)',
+'Sonra bekle (ms):':'Depois esperar (ms):','+ Adım ekle':'+ Adicionar passo',
+'Mikrofonu aç/kapat':'Silenciar / ativar microfone','Bilgisayar sesini aç/kapat':'Silenciar / ativar som do PC',
+'Adres (127.0.0.1)':'Endereço (127.0.0.1)','Port (4455)':'Porta (4455)','Şifre (yoksa boş bırakın)':'Palavra-passe (deixe vazio se não tiver)',
+'Uygulama adı yaz (örn: discord)':'Escreva o nome da aplicação (ex.: discord)','Deneniyor…':'A tentar…','Bağlı değil':'Não ligado',
+'OBS kapali ya da WebSocket sunucusu acik degil (OBS > Araclar > WebSocket Sunucu Ayarlari)':'O OBS está fechado ou o servidor WebSocket está desligado (OBS > Ferramentas > Definições do Servidor WebSocket)',
+'uzun ⏎':'longa ⏎'
+};
+const RXPT=[[/^(\d+) \/ 9 tuş$/,'$1 / 9 teclas'],[/^Tuş (\d+)$/,'Tecla $1'],[/^(.+) · Tuş (\d+)$/,'$1 · Tecla $2'],[/^Seçili: (.+)$/,'Selecionado: $1'],
+ [/^Sayfa (\d+)$/,'Página $1'],[/^· (\d+) sahne, (\d+) giriş$/,'· $1 cenas, $2 entradas']];
+// Brezilya Portekizcesi: Portekiz metninden turetilir (farkli sozcuklerin degistirilmesiyle)
+const BRSUB=[[/ecrã/g,'tela'],[/Guardado/g,'Salvo'],[/Guardar/g,'Salvar'],[/Ligação/g,'Conexão'],[/ligação/g,'conexão'],[/Ligado/g,'Conectado'],[/ligado/g,'conectado'],
+ [/Ligar/g,'Conectar'],[/aplicações/g,'aplicativos'],[/Aplicações/g,'Aplicativos'],[/aplicação/g,'aplicativo'],[/Aplicação/g,'Aplicativo'],[/palavra-passe/g,'senha'],[/Palavra-passe/g,'Senha'],
+ [/Definições/g,'Configurações'],[/Eliminar/g,'Excluir'],[/Pressão longa/g,'Toque longo'],[/Gestor de Tarefas/g,'Gerenciador de Tarefas'],[/separadores/g,'abas'],
+ [/Carregar ícone/g,'Enviar ícone'],[/A tentar/g,'Tentando'],[/receção/g,'recebimento'],[/Pré-visualização/g,'Visualização'],[/transmissão/g,'transmissão'],[/ambiente de trabalho/g,'área de trabalho'],
+ [/teclado/g,'teclado'],[/Legenda/g,'Legenda'],[/juntar/g,'adicionar'],[/Ainda não foram vistas notificações/g,'Nenhuma notificação vista ainda'],[/Mostrar brevemente/g,'Mostrar rapidamente']];
+const BR={};for(const k in PT){let v=PT[k];for(const [a,b] of BRSUB)v=v.replace(a,b);BR[k]=v}
+const RXBR=RXPT.map(([re,rep])=>[re,rep]);
+const RX=[[/^(\d+) \/ 9 tuş$/,'$1 / 9 keys'],[/^Tuş (\d+)$/,'Key $1'],[/^(.+) · Tuş (\d+)$/,'$1 · Key $2'],[/^Seçili: (.+)$/,'Selected: $1'],
+ [/^Bağlı · (\d+) sahne, (\d+) giriş$/,'Connected · $1 scenes, $2 inputs'],[/^Sayfa (\d+)$/,'Page $1'],[/^· (\d+) sahne, (\d+) giriş$/,'· $1 scenes, $2 inputs'],[/^(\s*—\s*)(OBS kapali.*)$/,null]];
+const DICT={en:EN,de:DE,pt:PT,br:BR},RXS={en:RX,de:RXDE,pt:RXPT,br:RXBR};
+function trans(s){
+ if(lang==='tr')return s;
+ const t=s.trim();if(!t)return s;
+ const D=DICT[lang]||EN,R=RXS[lang]||RX;
+ let o=D[t];
+ if(o===undefined){for(const [re,rep] of R){if(rep&&re.test(t)){o=t.replace(re,rep);break}}}
+ if(o===undefined)return s;
+ return s.replace(t,o);
+}
+const ORIG=new WeakMap(),LAST=new WeakMap();
+function trNode(n){
+ const cur=n.nodeValue;let o=ORIG.get(n);
+ if(o===undefined||LAST.get(n)!==cur){o=cur;ORIG.set(n,o)}      // sayfa metni degistirdiyse yeni orijinal
+ const v=lang!=='tr'?trans(o):o;
+ if(v!==cur)n.nodeValue=v;LAST.set(n,v);
+}
+function trAttrs(e){
+ for(const a of ['placeholder','title']){
+  if(!e.hasAttribute||!e.hasAttribute(a))continue;
+  const k='o_'+a,cur=e.getAttribute(a);let o=e.dataset[k];
+  if(o===undefined||e.dataset['l_'+a]!==cur){o=cur;e.dataset[k]=o}
+  const v=lang!=='tr'?trans(o):o;if(v!==cur)e.setAttribute(a,v);e.dataset['l_'+a]=v;
+ }
+}
+function trWalk(n){
+ if(n.nodeType===3){trNode(n);return}
+ if(n.nodeType!==1||['SCRIPT','STYLE'].includes(n.tagName))return;
+ trAttrs(n);n.childNodes.forEach(trWalk);
+}
+let trT=null;
+new MutationObserver(()=>{clearTimeout(trT);trT=setTimeout(()=>{if(lang!=='tr'||document.body.dataset.tr)trWalk(document.body)},0)})
+ .observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['placeholder']});
+function setLang(l){
+ lang=['en','de','pt','br'].includes(l)?l:'tr';cfg.lang=lang;document.body.dataset.tr='1';document.documentElement.lang=lang;
+ document.querySelectorAll('#langsw span').forEach(s=>s.classList.toggle('on',s.dataset.l===lang));
+ draw();drawSettings();trWalk(document.body);queueSave();
+}
+load().then(()=>{document.querySelectorAll('#langsw span').forEach(s=>s.classList.toggle('on',s.dataset.l===lang));document.body.dataset.tr='1';document.documentElement.lang=lang;trWalk(document.body)});
+</script>
+</html>

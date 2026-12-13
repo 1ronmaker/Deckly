@@ -1,0 +1,135 @@
+# Deckly
+
+Turn your Nintendo Switch's touchscreen into a control surface for your Windows PC.
+
+![Deckly on the Switch](docs/switch.png)
+A homebrew app on the Switch talks over your local Wi‑Fi to a small Python server on the PC. You get macro keys with real app icons, a Spotify "now playing" card with synced lyrics, volume sliders, OBS controls, live system gauges and PC notifications – all configured from a web panel on the PC, never on the Switch.
+
+> **English** · [Türkçe](README.tr.md)
+
+> ⚠️ Unofficial hobby project. Not affiliated with or endorsed by Nintendo, Elgato, Spotify, OBS Project, Microsoft or Discord. It needs a Switch that can run homebrew (custom firmware). Use at your own risk.
+
+## Features
+
+**Keys and pages**
+- Up to 9 keys per page (3×3), as many pages as you like (up to 12). Swipe left/right on the Switch or use **L / R** to change page.
+- Key types: keyboard shortcut, type text, run a command, open an app (its icon is extracted automatically), open a URL, built‑in actions, per‑app volume, OBS control, multi‑step action sequences, live system gauges.
+- Optional label under the icon, optional **long press** action (hold 0.6 s) per key.
+- Microphone / PC‑sound mute keys show their state (dimmed icon with a red slash) instantly.
+- Ready‑made shortcuts: screenshot (snip), Game Bar clip/record, task manager, show desktop, lock, …
+
+**Spotify**
+- Now‑playing card with album art, title, artist, seek bar, play/pause/previous/next (reads the Windows media session – works with the Spotify desktop app).
+- Tap the card for a full‑screen player with **time‑synced lyrics** (from [LRCLIB](https://lrclib.net)).
+- Spotify volume slider and PC volume slider (drag on the touchscreen).
+
+**More**
+- **OBS Studio** (WebSocket v5): start/stop recording or stream, pause, save replay, switch scene, mute an input. Keys show live state (recording = pulsing red dot, active scene = green dot).
+- **System gauges** as keys: CPU, RAM, GPU (NVIDIA: load + temperature), network speed, battery.
+- **Notifications**: pick apps (e.g. Discord) and their Windows toast notifications slide in at the top of the Switch screen.
+- **Languages**: English, Türkçe, Deutsch, Português, Português (Brasil) – for the web panel and the Switch screen.
+- **Zero‑config networking**: the Switch finds the PC on the local network by itself – no IP address to type.
+
+## How it works
+
+```
+ Nintendo Switch (homebrew .nro)  <──── UDP, local Wi‑Fi ────>  PC server (Python, Windows)
+   touchscreen UI, SDL2                                           runs keys, reads Spotify/volume/OBS
+                                                                  web panel: http://localhost:8765
+```
+
+See [docs/PROTOCOL.md](docs/PROTOCOL.md) for the wire format.
+
+## Requirements
+
+- Windows 10/11 PC and a Switch **on the same local network**
+- Switch with custom firmware and the Homebrew Menu
+- Python 3.10 or newer on the PC
+- Optional: Spotify desktop app, OBS Studio 28+ (WebSocket server enabled)
+
+## Install
+
+### 1. PC server
+
+1. Download or clone this repository.
+2. Double‑click **`start-server.bat`**. On first run it installs the Python packages from `server/requirements.txt`.
+3. Windows Firewall will ask about Python: allow it on **private networks** (the Switch connects over UDP port 5005).
+4. Open the settings panel: <http://localhost:8765>
+
+To stop the server use `stop-server.bat` (or close its window).
+
+### 2. Switch app
+
+1. Get `Deckly.nro` from the [Releases](../../releases) page (or [build it yourself](#build-from-source)).
+2. Copy it to your SD card as `sd:/switch/Deckly/Deckly.nro`.
+3. Start **Homebrew Menu** → **Deckly**. With the server running, the Switch finds the PC and the status line (bottom left) turns green: *PC connected*.
+
+### Fixed address instead of auto‑discovery
+
+The first start creates `sd:/switch/Deckly/config.txt`:
+
+```
+ip=auto
+port=5005
+```
+
+Replace `auto` with the PC's address (e.g. `ip=192.168.1.50`) if auto‑discovery does not work on your network (some routers block broadcasts between Wi‑Fi clients). Give the PC a fixed address in your router in that case.
+
+## Using it
+
+Open <http://localhost:8765>. Select a key to set its icon, label, function and optional long‑press action; drag keys to reorder; add pages with **+ Page**; click a ready‑made shortcut to add it. Everything saves automatically and appears on the Switch immediately.
+
+| Setting | Where |
+|---|---|
+| Keys, pages, icons, labels | main area of the panel |
+| OBS address / port / password | card "OBS connection" (OBS: *Tools → WebSocket Server Settings*) |
+| Notifications | card "Notifications" – choose which apps are shown |
+| Language | **TR / EN / DE / PT / PT‑BR** buttons, top right |
+
+Your settings are stored in `server/macros.json` (never committed to git).
+
+## Privacy and security
+
+- **No accounts, no API keys, no logins.** Deckly does not use the official API of Spotify, Discord or any other service. It talks to your own PC: the Windows media session (Spotify info and controls), the Windows audio system (volumes), keyboard/app/URL actions and the Windows notification database. Only two things use an interface: **OBS Studio**'s built‑in WebSocket server on your own PC (only if you turn it on) and the public lyrics service **LRCLIB** (no account needed).
+- The only outgoing internet request is the lyrics lookup: song title, artist and duration are sent to `lrclib.net`.
+- Notifications are read locally from the Windows notification database; nothing leaves your PC.
+- The Switch↔PC protocol is plain UDP **without authentication**: anyone on your local network could press your keys. Use it on a network you trust. To only accept one device set the environment variable `SD_ALLOWED_IP=<switch ip>` before starting the server.
+- The web panel listens on `127.0.0.1` only and rejects requests that did not come from the panel itself.
+- Keys can run commands on your PC by design – only add commands you trust.
+
+## Troubleshooting
+
+| Problem | What to try |
+|---|---|
+| Switch shows "Searching the network…" forever | Is the server running? Allow Python in the firewall (private networks). Check both devices are on the same network/VLAN. Set `ip=` in `config.txt`. |
+| Keys work but there is no Spotify info | Use the Spotify **desktop** app and start playback (the info comes from the Windows media session). |
+| Cover art stays a placeholder | Some local/podcast tracks have no thumbnail in Windows' media session. |
+| OBS keys do nothing | Enable the WebSocket server in OBS and enter the password in the panel; use the "Test connection" button. |
+| Notifications never appear | Windows must actually show the toast (Focus Assist / Do Not Disturb hides them); add the app to the list in the panel. |
+
+## Build from source
+
+Needs [devkitPro](https://devkitpro.org/wiki/Getting_Started) with the Switch toolchain:
+
+```bash
+sudo dkp-pacman -S --needed switch-dev switch-sdl2 switch-sdl2_ttf
+export DEVKITPRO=/opt/devkitpro
+make            # -> Deckly.nro
+```
+
+There is also an optional manual GitHub Actions workflow ("Build Switch app (manual)") that builds the `.nro`; it depends on the devkitPro package server, which sometimes rejects CI machines, so building locally is the reliable way.
+
+## Project layout
+
+```
+source/main.cpp          Switch app (C++, libnx + SDL2)
+server/server.py         PC server: UDP, Spotify, volumes, key execution, web panel API
+server/extras.py         OBS client, system stats, notification reader, per‑app volume
+server/panel.html        web settings panel
+docs/PROTOCOL.md         UDP protocol
+start-server.bat         start the PC server (installs requirements on first run)
+```
+
+## License
+
+[MIT](LICENSE). Third‑party components keep their own licenses (see the license file).
