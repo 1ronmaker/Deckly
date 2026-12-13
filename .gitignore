@@ -1,0 +1,23 @@
+# Build output
+build/
+*.elf
+*.nacp
+*.nro
+*.map
+*.lst
+
+# Personal settings (icons, app paths, OBS password, ...) - never commit
+server/macros.json
+server/.deps_ok
+config.txt
+
+# Python
+__pycache__/
+*.pyc
+
+# Local leftovers
+yedek/
+Sunucuyu Baslat.bat
+Sunucuyu Kapat.bat
+debug.log
+*.log
