@@ -77,7 +77,7 @@ Replace `auto` with the PC's address (e.g. `ip=192.168.1.50`) if auto‑discover
 
 ## Using it
 
-Open <http://localhost:8765>. Select a key to set its icon, label, function and optional long‑press action; drag keys to reorder; add pages with **+ Page**; click a ready‑made shortcut to add it. Everything saves automatically and appears on the Switch immediately.
+Open <http://localhost:8765> on the PC that runs the server (`localhost` always means "this computer", so everyone opens their own panel; it cannot be opened from other devices). Select a key to set its icon, label, function and optional long‑press action; drag keys to reorder; add pages with **+ Page**; click a ready‑made shortcut to add it. Everything saves automatically and appears on the Switch immediately.
 
 | Setting | Where |
 |---|---|
@@ -101,6 +101,8 @@ Your settings are stored in `server/macros.json` (never committed to git).
 
 | Problem | What to try |
 |---|---|
+| Switch does not connect automatically | Close the server (`stop-server.bat`), exit Deckly on the Switch (**+** button), open Deckly again, then start the server again (`start-server.bat`). |
+| The panel does not open, or the server says the address is already in use | Another program uses port 8765. Open a Command Prompt in the Deckly folder and run `set SD_WEB_PORT=8800 && start-server.bat`, then open `http://localhost:8800`. |
 | Switch shows "Searching the network…" forever | Is the server running? Allow Python in the firewall (private networks). Check both devices are on the same network/VLAN. Set `ip=` in `config.txt`. |
 | Keys work but there is no Spotify info | Use the Spotify **desktop** app and start playback (the info comes from the Windows media session). |
 | Cover art stays a placeholder | Some local/podcast tracks have no thumbnail in Windows' media session. |

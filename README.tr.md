@@ -77,7 +77,7 @@ Ağınızda otomatik bulma çalışmıyorsa (bazı modemler Wi‑Fi cihazları a
 
 ## Kullanım
 
-<http://localhost:8765> adresini açın. Bir tuşu seçip simgesini, etiketini, işlevini ve isteğe bağlı uzun basma eylemini ayarlayın; tuşları sürükleyerek sıralayın; **+ Sayfa** ile sayfa ekleyin; hazır kısayola tıklayarak ekleyin. Her şey kendiliğinden kaydedilir ve Switch'te anında görünür.
+<http://localhost:8765> adresini sunucuyu çalıştıran bilgisayarda açın (`localhost` her zaman "bu bilgisayar" demektir, herkes kendi panelini açar; başka cihazlardan açılamaz). Bir tuşu seçip simgesini, etiketini, işlevini ve isteğe bağlı uzun basma eylemini ayarlayın; tuşları sürükleyerek sıralayın; **+ Sayfa** ile sayfa ekleyin; hazır kısayola tıklayarak ekleyin. Her şey kendiliğinden kaydedilir ve Switch'te anında görünür.
 
 Ayarlarınız `server/macros.json` dosyasında tutulur (git'e hiç eklenmez).
 
@@ -94,6 +94,8 @@ Ayarlarınız `server/macros.json` dosyasında tutulur (git'e hiç eklenmez).
 
 | Sorun | Deneyin |
 |---|---|
+| Switch kendiliğinden bağlanmıyor | Sunucuyu kapatın (`stop-server.bat`), Switch'te Deckly'den çıkın (**+** tuşu), Deckly'yi yeniden açın, sonra sunucuyu yeniden başlatın (`start-server.bat`). |
+| Panel açılmıyor ya da sunucu "adres zaten kullanımda" diyor | Başka bir program 8765 portunu kullanıyor. Deckly klasöründe bir Komut İstemi açıp `set SD_WEB_PORT=8800 && start-server.bat` yazın, sonra `http://localhost:8800` adresini açın. |
 | Switch sürekli "Ağda aranıyor…" gösteriyor | Sunucu çalışıyor mu? Güvenlik duvarında Python'a özel ağlarda izin verin. İki cihaz da aynı ağda mı? `config.txt`'ye `ip=` yazın. |
 | Tuşlar çalışıyor ama Spotify bilgisi yok | Spotify **masaüstü** uygulamasını kullanın ve çalmayı başlatın. |
 | Kapak yer tutucuda kalıyor | Bazı yerel/podcast kayıtlarının Windows medya oturumunda küçük resmi olmaz. |
