@@ -390,6 +390,21 @@ def _sessions(proc=None):
     return out
 
 
+def app_exes():
+    """{exe adi: tam yol}: ses oturumu olan uygulamalar (logolarini cikarmak icin)."""
+    import comtypes
+    from pycaw.pycaw import AudioUtilities
+    comtypes.CoInitialize()
+    out = {}
+    for s in AudioUtilities.GetAllSessions():
+        try:
+            if s.Process:
+                out.setdefault(s.Process.name(), s.Process.exe())
+        except Exception:
+            pass
+    return out
+
+
 def audio_apps():
     """Sesi olan (calan/oturumu acik) uygulamalar."""
     try:
@@ -411,6 +426,15 @@ def appvol(spec):
         else:
             return False
     return bool(ss)
+
+
+def app_apply(proc, vol=None, mute=None):
+    """Switch'ten gelen uygulama sesi: proc = exe adi; vol 0..1 (None: degismez); mute True/False/None."""
+    for _, sv in _sessions(proc):
+        if mute is not None:
+            sv.SetMute(1 if mute else 0, None)
+        if vol is not None:
+            sv.SetMasterVolume(min(1.0, max(0.0, vol)), None)
 
 
 def appmute_state(proc):

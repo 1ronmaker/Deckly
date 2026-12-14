@@ -2,8 +2,14 @@
 
 Turn your Nintendo Switch's touchscreen into a control surface for your Windows PC.
 
-![Deckly on the Switch](docs/switch.png)
-A homebrew app on the Switch talks over your local Wi‑Fi to a small Python server on the PC. You get macro keys with real app icons, a Spotify "now playing" card with synced lyrics, volume sliders, OBS controls, live system gauges and PC notifications – all configured from a web panel on the PC, never on the Switch.
+<img width="930" height="536" alt="Deckly on the Switch" src="https://github.com/user-attachments/assets/5b6f18f6-b938-4751-9835-a5b0227c98e0" />
+
+[![Watch the Deckly introduction video](https://img.youtube.com/vi/TOHtBe2B-2U/hqdefault.jpg)](https://www.youtube.com/watch?v=TOHtBe2B-2U)
+
+**[▶ Watch the introduction video](https://www.youtube.com/watch?v=TOHtBe2B-2U)**
+
+
+A homebrew app on the Switch talks over your local Wi‑Fi to a small Python server on the PC. You get macro keys with real app icons, a Spotify "now playing" card with synced lyrics, volume sliders, OBS controls, live system gauges, PC notifications, a per‑app volume mixer and animated themes – all configured from a web panel on the PC, never on the Switch.
 
 > **English** · [Türkçe](README.tr.md)
 
@@ -19,7 +25,7 @@ A homebrew app on the Switch talks over your local Wi‑Fi to a small Python ser
 - Ready‑made shortcuts: screenshot (snip), Game Bar clip/record, task manager, show desktop, lock, …
 
 **Spotify**
-- Now‑playing card with album art, title, artist, seek bar, play/pause/previous/next (reads the Windows media session – works with the Spotify desktop app).
+- Now‑playing card with album art, title, artist, seek bar, play/pause/previous/next. Title, artist and playback come from the Windows media session (works with the Spotify desktop app); the cover is looked up online by title and artist (Deezer, then iTunes).
 - Tap the card for a full‑screen player with **time‑synced lyrics** (from [LRCLIB](https://lrclib.net)).
 - Spotify volume slider and PC volume slider (drag on the touchscreen).
 
@@ -27,7 +33,13 @@ A homebrew app on the Switch talks over your local Wi‑Fi to a small Python ser
 - **OBS Studio** (WebSocket v5): start/stop recording or stream, pause, save replay, switch scene, mute an input. Keys show live state (recording = pulsing red dot, active scene = green dot).
 - **System gauges** as keys: CPU, RAM, GPU (NVIDIA: load + temperature), network speed, battery.
 - **Notifications**: pick apps (e.g. Discord) and their Windows toast notifications slide in at the top of the Switch screen.
-- **Languages**: English, Türkçe, Deutsch, Português, Português (Brasil) – for the web panel and the Switch screen.
+- **Languages**: English, Türkçe, Deutsch, Português, Português (Brasil), Français, 日本語, العربية – for the web panel. The Switch screen has English, Türkçe, Deutsch, Português, Português (Brasil), Français and 日本語; Arabic shows English there (the Switch's system fonts have no Arabic letters).
+- **App volumes page**: tap the PC volume bar for a full‑screen mixer with a card for every app that is playing sound: its own logo, a vertical slider and a mute button. Cards slide in one after another. The volume bars have large touch areas.
+- **Themes**: Default, Neon Coast (sunset and neon grid), Aurora (northern lights) and New Year (fireworks and snow). Pick one in the web panel; the Switch draws the colors and the animated background.
+- **Wallpaper**: upload any picture in the web panel; it is cropped to 16:9 and used as the Switch background. Works together with the themes.
+- **Battery and clock**: the Switch's battery level (with a charging bolt) and system clock are always visible at the bottom right.
+- **Smooth animations**: frame‑rate independent, spring‑based transitions for the full‑screen player, the app mixer, page changes, themes and notifications.
+- **Black‑and‑white icons**: one checkbox in the web panel turns every key icon monochrome.
 - **Zero‑config networking**: the Switch finds the PC on the local network by itself – no IP address to type.
 
 ## How it works
@@ -84,7 +96,7 @@ Open <http://localhost:8765> on the PC that runs the server (`localhost` always 
 | Keys, pages, icons, labels | main area of the panel |
 | OBS address / port / password | card "OBS connection" (OBS: *Tools → WebSocket Server Settings*) |
 | Notifications | card "Notifications" – choose which apps are shown |
-| Language | **TR / EN / DE / PT / PT‑BR** buttons, top right |
+| Language | **TR / EN / DE / PT / PT‑BR / FR / JA / AR** buttons, top right |
 
 Your settings are stored in `server/macros.json` (never committed to git).
 
@@ -105,7 +117,7 @@ Your settings are stored in `server/macros.json` (never committed to git).
 | The panel does not open, or the server says the address is already in use | Another program uses port 8765. Open a Command Prompt in the Deckly folder and run `set SD_WEB_PORT=8800 && start-server.bat`, then open `http://localhost:8800`. |
 | Switch shows "Searching the network…" forever | Is the server running? Allow Python in the firewall (private networks). Check both devices are on the same network/VLAN. Set `ip=` in `config.txt`. |
 | Keys work but there is no Spotify info | Use the Spotify **desktop** app and start playback (the info comes from the Windows media session). |
-| Cover art stays a placeholder | Some local/podcast tracks have no thumbnail in Windows' media session. |
+| Cover art stays a placeholder | The cover is looked up online (Deezer, then iTunes) by song title and artist; the PC needs internet access, and local files, podcasts or unreleased tracks may have no match. |
 | OBS keys do nothing | Enable the WebSocket server in OBS and enter the password in the panel; use the "Test connection" button. |
 | Notifications never appear | Windows must actually show the toast (Focus Assist / Do Not Disturb hides them); add the app to the list in the panel. |
 

@@ -44,9 +44,57 @@ struct Macro {
     std::string label;  // simgenin altinda kucuk yazi (bos olabilir)
 };
 static std::vector<Macro> g_macros;  // 1..9 adet, PC'deki panelden gelir
-static int g_lang = 1;  // arayuz dili: 0 Turkce, 1 Ingilizce, 2 Almanca, 3 Portekizce, 4 Brezilya Portekizcesi (PC panelinden secilir)
+// arayuz dili (PC panelinden secilir): 0 Turkce, 1 Ingilizce, 2 Almanca, 3 Portekizce, 4 Brezilya Portekizcesi,
+// 5 Fransizca, 6 Japonca, 7 Arapca (Switch'in yazi tiplerinde Arapca harfi yok: Ingilizce gosterilir)
+static int g_theme = 0;  // 0 varsayilan, 1 neon sahil, 2 aurora, 3 yilbasi (LAYOUT'taki TH;n)
+static int g_lang = 1;
+// Fransizca (5) ve Japonca (6) metinleri. Anahtar: Ingilizce metin. Karsiligi olmayan metin Ingilizce kalir.
+struct LangTr {
+    const char *en, *fr, *ja;
+};
+static const LangTr LANG_TR[] = {
+    {"    +  =  exit", "    +  =  quitter", "    +  =  終了"},
+    {"App volumes", "Volumes des applis", "アプリの音量"},
+    {"Automatic", "Automatique", "自動"},
+    {"Back to automatic search", "Retour à la recherche automatique", "自動検索に戻りました"},
+    {"BATT", "BATT", "電池"},
+    {"charging", "en charge", "充電中"},
+    {"Close", "Fermer", "閉じる"},
+    {"Connecting to PC...", "Connexion au PC...", "PCに接続中..."},
+    {"Drag to set the volume  -  tap the logo to mute", "Glissez pour régler le volume  -  touchez le logo pour couper", "ドラッグで音量調整  -  ロゴをタップでミュート"},
+    {"exit", "quitter", "終了"},
+    {"Exit", "Quitter", "終了"},
+    {"Invalid IP address (e.g. 192.168.1.50)", "Adresse IP invalide (ex. 192.168.1.50)", "IPアドレスが無効です（例: 192.168.1.50）"},
+    {"Invalid port (1-65535)", "Port invalide (1-65535)", "ポートが無効です（1-65535）"},
+    {"Is the server running? Same network? Or enter the PC address below.",
+     "Serveur lancé ? Même réseau ? Sinon, saisissez l'adresse du PC ci-dessous.", "サーバーは起動中？同じネットワーク？下にPCアドレスを入力"},
+    {"Loading from PC...", "Chargement depuis le PC...", "PCから読み込み中..."},
+    {"Loading lyrics...", "Chargement des paroles...", "歌詞を読み込み中..."},
+    {"NET", "RÉS", "通信"},
+    {"Network error  ", "Erreur réseau  ", "ネットワークエラー  "},
+    {"No app is playing sound", "Aucune appli ne joue du son", "音を再生中のアプリはありません"},
+    {"No synced lyrics for this song", "Pas de paroles synchronisées pour ce titre", "この曲には同期歌詞がありません"},
+    {"PC connected  ", "PC connecté  ", "PC接続済み  "},
+    {"PC IP address", "Adresse IP du PC", "PCのIPアドレス"},
+    {"PC not connected", "PC non connecté", "PC未接続"},
+    {"PC unreachable  ", "PC injoignable  ", "PCに接続できません  "},
+    {"Port", "Port", "ポート"},
+    {"Saved: ", "Enregistré : ", "保存: "},
+    {"Saved: port ", "Enregistré : port ", "保存: ポート "},
+    {"Search automatically", "Rechercher automatiquement", "自動で検索"},
+    {"Searching lyrics...", "Recherche des paroles...", "歌詞を検索中..."},
+    {"Searching the network...", "Recherche sur le réseau...", "ネットワークを検索中..."},
+    {"Spotify is not playing", "Spotify ne joue rien", "Spotifyは再生していません"},
+    {"Start a song", "Lancez un morceau", "曲を再生してください"},
+    {"up ", "envoi ", "送信 "},
+};
 static const char *L(const char *tr, const char *en, const char *de, const char *pt, const char *br) {
-    return g_lang == 1 ? en : g_lang == 2 ? de : g_lang == 3 ? pt : g_lang == 4 ? br : tr;
+    if (g_lang == 5 || g_lang == 6) {
+        for (const LangTr &t : LANG_TR)
+            if (strcmp(t.en, en) == 0) return g_lang == 5 ? t.fr : t.ja;
+        return en;
+    }
+    return g_lang == 1 ? en : g_lang == 2 ? de : g_lang == 3 ? pt : g_lang == 4 ? br : g_lang == 7 ? en : tr;
 }
 static int g_pageIdx = 0, g_pageCnt = 1;  // sayfalar: PC'de tanimli, Switch'te kaydirinca degisir
 static int g_pageDir = 1;
@@ -93,9 +141,31 @@ static std::string g_ip;  // bos = otomatik bul (ag yayini ile); dolu = sabit PC
 static int g_port = 5005;
 
 static SDL_Texture *g_artTex = nullptr, *g_artPrev = nullptr;
+// Duvar kagidi (panelden): 480x270 RGB24, WAL paketleriyle gelir; tamamlaninca gosterilir
+static const int WAL_W = 480, WAL_H = 270;
+static u32 g_walDone = 0, g_walIncoming = 0;  // gosterilen / gelmekte olan kimlik (0: yok)
+static std::vector<u8> g_walBuf(WAL_W * WAL_H * 3);
+static std::vector<char> g_walGot;
+static int g_walGotCount = 0;
+static SDL_Texture *g_walTex = nullptr;
 static Uint64 g_artChangeAt = 0, g_lockUntil = 0;
 static float g_spVol = -1.f, g_pcVol = -1.f;   // PC'den gelen Spotify / bilgisayar ses seviyesi (0..1, <0 bilinmiyor)
 static Uint64 g_spLock = 0, g_pcLock = 0;      // surukleme sirasinda PC'den gelen eski deger yok sayilir
+// PC'de ses calan uygulamalar (uygulama ses karti): APPS paketiyle gelir
+struct AppVol {
+    std::string name;     // exe adi (ornek: discord.exe)
+    float vol = 0.f;      // 0..1
+    bool mute = false;
+    u32 iconId = 0;       // uygulamanin logosu (PC'den ICO olarak gelir; 0: yok)
+    Uint64 lockUntil = 0; // kullanici kaydirirken PC'den gelen eski deger yok sayilir
+};
+static std::vector<AppVol> g_apps;
+static Uint64 g_appsAt = 0;  // son APPS paketinin zamani (0: henuz gelmedi)
+static AppVol *findApp(const std::string &name) {
+    for (auto &a : g_apps)
+        if (a.name == name) return &a;
+    return nullptr;
+}
 static bool g_helloNow = false;     // kapak/simge tamamlaninca PC'ye hemen haber ver
 static Uint64 g_navAt = 0;          // son onceki/sonraki dokunmasi
 static int g_navDir = -1, g_artDir = -1;  // kaydirma yonu: -1 sola (sonraki), +1 saga (onceki)
@@ -350,6 +420,49 @@ static void handlePacket(SDL_Renderer *r, const char *buf, int n) {
         }
         return;
     }
+    if (n == 6 && memcmp(buf, "WALOFF", 6) == 0) {  // PC duvar kagidini kaldirdi
+        g_walDone = 0;
+        g_walIncoming = 0;
+        g_walGot.clear();
+        g_walGotCount = 0;
+        if (g_walTex) {
+            SDL_DestroyTexture(g_walTex);
+            g_walTex = nullptr;
+        }
+        return;
+    }
+    if (n >= 11 && memcmp(buf, "WAL", 3) == 0) {  // WAL id(4) idx(2) total(2) veri (RGB24, WAL_W x WAL_H)
+        u32 id;
+        u16 idx, total;
+        memcpy(&id, buf + 3, 4);
+        memcpy(&idx, buf + 7, 2);
+        memcpy(&total, buf + 9, 2);
+        if (id == 0 || id == g_walDone || total == 0 || total > 400) return;  // 388800 bayt = 278 parca
+        if (id != g_walIncoming) {
+            g_walIncoming = id;
+            g_walGot.assign(total, 0);
+            g_walGotCount = 0;
+        }
+        int len = n - 11;
+        size_t off = (size_t)idx * CHUNK;
+        if (idx >= g_walGot.size() || off + len > g_walBuf.size()) return;
+        if (!g_walGot[idx]) {
+            memcpy(g_walBuf.data() + off, buf + 11, len);
+            g_walGot[idx] = 1;
+            g_walGotCount++;
+        }
+        if (g_walGotCount == (int)g_walGot.size()) {  // tamam: eski duvar kagidi bu ana kadar ekranda kalir
+            if (!g_walTex) {
+                g_walTex = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STATIC, WAL_W, WAL_H);
+                if (g_walTex) SDL_SetTextureScaleMode(g_walTex, SDL_ScaleModeLinear);
+            }
+            if (g_walTex) SDL_UpdateTexture(g_walTex, nullptr, g_walBuf.data(), WAL_W * 3);
+            g_walDone = id;
+            g_walIncoming = 0;
+            LOG("WAL tamam id=%u", id);
+        }
+        return;
+    }
     if (n >= 11 && memcmp(buf, "ART", 3) == 0) {
         u32 id;
         u16 idx, total;
@@ -461,14 +574,43 @@ static void handlePacket(SDL_Renderer *r, const char *buf, int n) {
             if (t >= g_pcLock) g_pcVol = (float)atof(p[2].c_str()) / 1000.f;
         }
         g_lastRecv = SDL_GetTicks64();
+    } else if (s.rfind("APPS|", 0) == 0) {  // APPS|ad;ses;sessiz|... (ses 0..1000, sessiz 0/1)
+        auto p = split(s, '|');
+        Uint64 t = SDL_GetTicks64();
+        std::vector<AppVol> na;
+        for (size_t i = 1; i < p.size() && na.size() < 8; i++) {
+            auto f = split(p[i], ';');
+            if (f.size() < 3 || f[0].empty()) continue;
+            AppVol a;
+            a.name = f[0];
+            a.vol = (float)atof(f[1].c_str()) / 1000.f;
+            a.mute = f[2] == "1";
+            if (f.size() >= 4) a.iconId = (u32)strtoul(f[3].c_str(), nullptr, 10);
+            if (AppVol *old = findApp(a.name)) {  // kullanici bu uygulamayi kaydiriyorsa eski degeri birakma
+                a.lockUntil = old->lockUntil;
+                if (t < old->lockUntil) {
+                    a.vol = old->vol;
+                    a.mute = old->mute;
+                }
+            }
+            na.push_back(a);
+        }
+        g_apps = na;
+        g_appsAt = t;
+        g_lastRecv = t;
     } else if (s.rfind("LAYOUT|", 0) == 0) {
         auto p = split(s, '|');
         std::vector<Macro> nm;
         bool pgSeen = false;
-        int newIdx = 0, newCnt = 1;
+        int newIdx = 0, newCnt = 1, newTheme = 0;
         for (size_t i = 1; i < p.size() && (int)nm.size() < MAX_MACROS; i++) {
+            if (p[i].rfind("TH;", 0) == 0) {  // TH;0..3 tema (yoksa varsayilan)
+                int th = atoi(p[i].c_str() + 3);
+                newTheme = th >= 0 && th <= 3 ? th : 0;
+                continue;
+            }
             if (p[i].rfind("LG;", 0) == 0) {
-                g_lang = p[i] == "LG;en" ? 1 : p[i] == "LG;de" ? 2 : p[i] == "LG;pt" ? 3 : p[i] == "LG;br" ? 4 : 0;
+                g_lang = p[i] == "LG;en" ? 1 : p[i] == "LG;de" ? 2 : p[i] == "LG;pt" ? 3 : p[i] == "LG;br" ? 4 : p[i] == "LG;fr" ? 5 : p[i] == "LG;ja" ? 6 : p[i] == "LG;ar" ? 7 : 0;
                 continue;
             }
             if (p[i].rfind("PG;", 0) == 0) {  // PG;sira;toplam;ad
@@ -499,6 +641,7 @@ static void handlePacket(SDL_Renderer *r, const char *buf, int n) {
             if (q.size() >= 6) m.label = q[5];
             nm.push_back(m);
         }
+        g_theme = newTheme;
         if (!pgSeen) newIdx = 0, newCnt = 1;
         if (newIdx != g_pageIdx && g_pageCnt > 1 && newCnt > 1) {  // sayfa degisti: yeni tuslar kayarak gelir
             g_pageDir = newIdx > g_pageIdx ? +1 : -1;
@@ -604,14 +747,15 @@ static CT getText(SDL_Renderer *r, TTF_Font *f, const std::string &s, SDL_Color 
 }
 
 // align: 0 sol, 1 orta, 2 sag
-static void drawText(SDL_Renderer *r, TTF_Font *f, const std::string &s, SDL_Color c, int x, int y,
+// x/y kesirli olabilir: hareket eden yazilar piksel piksel atlamaz (durgun yazilar tam sayida kalir, keskin gorunur)
+static void drawText(SDL_Renderer *r, TTF_Font *f, const std::string &s, SDL_Color c, float x, float y,
                      int align = 0, bool vcenter = false, Uint8 alpha = 255) {
     CT ct = getText(r, f, s, c);
     if (!ct.t) return;
-    SDL_Rect d = {align == 1 ? x - ct.w / 2 : align == 2 ? x - ct.w : x, vcenter ? y - ct.h / 2 : y,
-                  ct.w, ct.h};
+    SDL_FRect d = {align == 1 ? x - (float)(ct.w / 2) : align == 2 ? x - (float)ct.w : x,
+                   vcenter ? y - (float)(ct.h / 2) : y, (float)ct.w, (float)ct.h};
     SDL_SetTextureAlphaMod(ct.t, alpha);
-    SDL_RenderCopy(r, ct.t, nullptr, &d);
+    SDL_RenderCopyF(r, ct.t, nullptr, &d);
     SDL_SetTextureAlphaMod(ct.t, 255);
 }
 
@@ -670,10 +814,10 @@ static void roundPoly(SDL_Renderer *r, float x, float y, float w, float h, float
     }
     SDL_RenderGeometry(r, tex, g_vb.data(), (int)g_vb.size(), nullptr, 0);
 }
-static void fillRoundRect(SDL_Renderer *r, int x, int y, int w, int h, int rad, SDL_Color c) {
+static void fillRoundRect(SDL_Renderer *r, float x, float y, float w, float h, float rad, SDL_Color c) {
     roundPoly(r, x, y, w, h, rad, c, c);
 }
-static void fillCircle(SDL_Renderer *r, int cx, int cy, int rad, SDL_Color c) {
+static void fillCircle(SDL_Renderer *r, float cx, float cy, float rad, SDL_Color c) {
     fillRoundRect(r, cx - rad, cy - rad, rad * 2, rad * 2, rad, c);
 }
 // yumusak radyal isik (arka plan derinligi)
@@ -867,8 +1011,8 @@ static void roundedConvex(SDL_Renderer *r, std::vector<SDL_FPoint> P, float rr, 
     aaFill(r, pts, nrm, ctr, c, c, 0, 0);
 }
 // ses seviyesine gore 0-3 dalgali hoparlor (yumusak koseli govde + yuvarlak uclu dalgalar)
-static void volIcon(SDL_Renderer *r, int cx, int cy, float level, SDL_Color c) {
-    float x0 = (float)cx - 21, y = (float)cy;
+static void volIcon(SDL_Renderer *r, float cx, float cy, float level, SDL_Color c) {
+    float x0 = cx - 21, y = cy;
     aaRRect(r, x0, y - 7, 10, 14, 4, c);
     roundedConvex(r, {{x0 + 7, y - 6.5f}, {x0 + 22, y - 16}, {x0 + 22, y + 16}, {x0 + 7, y + 6.5f}}, 2.8f, c);
     int waves = level < 0.02f ? 0 : level < 0.34f ? 1 : level < 0.67f ? 2 : 3;
@@ -908,24 +1052,24 @@ static void playButton(SDL_Renderer *r, float cx, float cy, float R, float pm, f
 }
 // Modern ses cubugu: kalin hap sekilli iz, dolgu hafif gradyanli, ucta yumusak halkali beyaz tutamac.
 // Tutulunca (k=1) kalinlasir. vert=true: dikey (ax,ay iz'in ust ucu), degilse yatay (ax,ay sol uc).
-static void modernSlider(SDL_Renderer *r, bool vert, int ax, int ay, int len, float val, float k, Uint8 dim) {
-    int th = 12 + (int)(6 * k);
+static void modernSlider(SDL_Renderer *r, bool vert, float ax, float ay, float len, float val, float k, Uint8 dim) {
+    float th = 12.f + 6.f * k;
     SDL_Color bg = {255, 255, 255, (Uint8)(44 * dim / 255)};
     SDL_Color f1 = {255, 255, 255, dim}, f2 = {208, 208, 224, dim};
     SDL_Color halo = {255, 255, 255, (Uint8)((26 + 44 * k) * dim / 255)};
-    int fl = (int)(len * val);
-    int fe = fl < th ? th : fl;  // dolgu en az bir hap kadar
-    int knob = th / 2 + 3 + (int)(2 * k);
+    float fl = len * val;
+    float fe = fl < th ? th : fl;  // dolgu en az bir hap kadar
+    float knob = th / 2 + 3 + 2 * k;
     if (!vert) {
-        aaRRect(r, (float)ax, (float)(ay - th / 2), (float)len, (float)th, th / 2.f, bg);
-        aaRRectGrad(r, (float)ax, (float)(ay - th / 2), (float)fe, (float)th, th / 2.f, f1, f2);
-        aaCircle(r, (float)(ax + fl), (float)ay, (float)(knob + 7), halo);
-        aaCircle(r, (float)(ax + fl), (float)ay, (float)knob, f1);
+        aaRRect(r, ax, ay - th / 2, len, th, th / 2.f, bg);
+        aaRRectGrad(r, ax, ay - th / 2, fe, th, th / 2.f, f1, f2);
+        aaCircle(r, ax + fl, ay, knob + 7, halo);
+        aaCircle(r, ax + fl, ay, knob, f1);
     } else {
-        aaRRect(r, (float)(ax - th / 2), (float)ay, (float)th, (float)len, th / 2.f, bg);
-        aaRRectGrad(r, (float)(ax - th / 2), (float)(ay + len - fe), (float)th, (float)fe, th / 2.f, f1, f2);
-        aaCircle(r, (float)ax, (float)(ay + len - fl), (float)(knob + 7), halo);
-        aaCircle(r, (float)ax, (float)(ay + len - fl), (float)knob, f1);
+        aaRRect(r, ax - th / 2, ay, th, len, th / 2.f, bg);
+        aaRRectGrad(r, ax - th / 2, ay + len - fe, th, fe, th / 2.f, f1, f2);
+        aaCircle(r, ax, ay + len - fl, knob + 7, halo);
+        aaCircle(r, ax, ay + len - fl, knob, f1);
     }
 }
 static bool inCircle(int x, int y, int cx, int cy, int rad) {
@@ -944,6 +1088,130 @@ static std::string fmtSpeed(int kb) {
     if (kb >= 1024) snprintf(b, sizeof(b), "%.1f MB/s", kb / 1024.0);
     else snprintf(b, sizeof(b), "%d KB/s", kb);
     return b;
+}
+
+// ---------------- temalar (panelden secilir): renk paleti + hareketli arka plan efekti. Hepsi ozgun cizimdir.
+struct Theme {
+    SDL_Color bgTop, bgBot;  // arka plan gradyani
+    SDL_Color t1, t2;        // karo gradyani (yari saydam: arka plan efekti gorunur)
+    SDL_Color rim;           // karo ust kenar cizgisi
+    SDL_Color accent;        // vurgu (isik halesi, kart rengi)
+};
+static const Theme THEMES[4] = {
+    {{0, 0, 0, 255}, {0, 0, 0, 255}, {50, 50, 58, 235}, {28, 28, 34, 235}, {255, 255, 255, 40}, {74, 64, 128, 255}},       // 0 varsayilan
+    {{30, 8, 66, 255}, {150, 34, 96, 255}, {124, 40, 124, 170}, {46, 12, 82, 182}, {255, 140, 215, 130}, {232, 72, 160, 255}},  // 1 neon sahil
+    {{4, 10, 28, 255}, {8, 34, 44, 255}, {28, 84, 96, 150}, {8, 32, 48, 176}, {140, 255, 228, 110}, {40, 200, 160, 255}},        // 2 aurora
+    {{6, 14, 46, 255}, {24, 40, 90, 255}, {38, 58, 118, 168}, {12, 22, 58, 184}, {255, 216, 124, 140}, {200, 50, 70, 255}},      // 3 yilbasi
+};
+
+static float g_fxA = 1.f;        // tema efekti saydamligi (tema degisirken solup belirir)
+static double g_animT = 0.0;     // animasyon saati (sn): kare suresi toplamidir, ms yuvarlama titremesi yoktur
+static inline SDL_Color FA(SDL_Color c) {
+    c.a = (Uint8)(c.a * g_fxA);
+    return c;
+}
+static void fxStars(SDL_Renderer *r, float t, int n, int maxY, SDL_Color c) {
+    for (int i = 0; i < n; i++) {
+        float x = (float)((i * 263 + 57) % W), y = (float)((i * 131 + 23) % maxY);
+        float tw = 0.5f + 0.5f * sinf(t * 1.7f + i * 1.9f);
+        SDL_Color k = c;
+        k.a = (Uint8)((50 + 150 * tw) * g_fxA);
+        fillCircle(r, x, y, 1.f + (i % 3 == 0), k);
+    }
+}
+
+// neon sahil: ufukta batan buyuk gunes, ilerleyen neon izgara
+static void fxSunset(SDL_Renderer *r, float t) {
+    fxStars(r, t, 40, 330, {255, 230, 250, 255});
+    roundPoly(r, 0, 300, W, 280, 0, FA({255, 90, 140, 0}), FA({255, 140, 70, 150}));  // ufuk isigi
+    const float sx = 470, sy = 505;
+    glow(r, sx, sy, 340, {255, 110, 150, 255}, (Uint8)(110 * g_fxA));
+    aaCircle(r, sx, sy, 150, FA({255, 96, 150, 255}));
+    aaCircle(r, sx, sy - 14, 128, FA({255, 170, 90, 255}));
+    aaCircle(r, sx, sy - 28, 100, FA({255, 214, 110, 255}));
+    const float hy = 560, vx = 640;
+    roundPoly(r, 0, hy, W, H - hy, 0, FA({40, 6, 52, 235}), FA({12, 2, 24, 240}));  // zemin (gunesin alt kismini orter)
+    for (int i = -9; i <= 9; i++) capsuleLine(r, vx + i * 14.f, hy, vx + i * 190.f, (float)H, 2.f, FA({255, 80, 190, 90}));
+    for (int k = 0; k < 7; k++) {
+        float ph = fmodf(k + t * 0.7f, 7.f) / 7.f;
+        float y = hy + (H - hy) * ph * ph;
+        capsuleLine(r, 0, y, (float)W, y, 2.f, FA({255, 80, 190, (Uint8)(40 + 90 * ph)}));
+    }
+}
+
+// aurora: yildizli gokyuzunde dalgalanan uc renkli isik perdeleri (tek geometri cagrisi / perde)
+static void fxAurora(SDL_Renderer *r, float t) {
+    fxStars(r, t, 55, 380, {220, 255, 245, 255});
+    static const SDL_Color cols[3] = {{60, 255, 170, 255}, {70, 190, 255, 255}, {170, 110, 255, 255}};
+    const int step = 10, N = W / step + 1;
+    float yt[140], ym[140], yb[140];
+    Uint8 am[140];
+    for (int L = 0; L < 3; L++) {
+        for (int i = 0; i < N; i++) {
+            float u = (float)i / (N - 1);
+            float c = 210 + 55 * sinf(u * 5.f + t * 0.35f * (1 + L * 0.35f) + L * 2.1f) + 28 * sinf(u * 13.f + t * 0.8f + L);
+            float hg = 140 + 50 * sinf(u * 3.3f - t * 0.5f + L * 1.3f);
+            float a = 0.55f + 0.45f * sinf(u * 41.f + t * 0.9f + L * 3.f) * sinf(u * 4.f + t * 0.3f + L);
+            yt[i] = c - hg;
+            ym[i] = c;
+            yb[i] = c + hg * 0.5f;
+            am[i] = (Uint8)(120 * a * (L == 0 ? 1.f : 0.8f) * g_fxA);
+        }
+        const SDL_Color c = cols[L];
+        auto V = [&](float x, float y, Uint8 a) {
+            SDL_Vertex v;
+            v.position = {x, y};
+            v.color = {c.r, c.g, c.b, a};
+            v.tex_coord = {0, 0};
+            return v;
+        };
+        g_vb.clear();
+        for (int i = 0; i + 1 < N; i++) {
+            float x0 = (float)(i * step), x1 = (float)((i + 1) * step);
+            SDL_Vertex t0 = V(x0, yt[i], 0), t1 = V(x1, yt[i + 1], 0), m0 = V(x0, ym[i], am[i]), m1 = V(x1, ym[i + 1], am[i + 1]);
+            SDL_Vertex b0 = V(x0, yb[i], 0), b1 = V(x1, yb[i + 1], 0);
+            g_vb.insert(g_vb.end(), {t0, t1, m0, t1, m1, m0, m0, m1, b0, m1, b1, b0});
+        }
+        SDL_RenderGeometry(r, nullptr, g_vb.data(), (int)g_vb.size(), nullptr, 0);
+    }
+}
+
+// yilbasi: altin yildizlar, patlayan havai fisekler, yagan kar
+static void fxNewYear(SDL_Renderer *r, float t) {
+    fxStars(r, t, 50, 420, {255, 226, 150, 255});
+    static const SDL_Color pal[4] = {{255, 214, 120, 255}, {255, 96, 116, 255}, {124, 204, 255, 255}, {176, 255, 156, 255}};
+    const float period = 3.6f;
+    for (int s = 0; s < 3; s++) {
+        float tt = t + s * 1.2f;
+        int k = (int)(tt / period);
+        float age = (tt - k * period) / 1.6f;
+        if (age >= 1.f) continue;
+        unsigned hsh = (unsigned)k * 2654435761u + (unsigned)s * 40503u;
+        float cx = 160.f + (float)((hsh >> 8) % 960), cy = 90.f + (float)((hsh >> 20) % 210);
+        SDL_Color c = pal[(hsh >> 4) % 4];
+        float e = 1.f - (1.f - age) * (1.f - age);
+        glow(r, cx, cy, 90.f * e + 10.f, c, (Uint8)(70 * (1.f - age) * g_fxA));
+        for (int j = 0; j < 20; j++) {
+            float a = j * 6.2831853f / 20 + (float)(hsh & 7);
+            float x = cx + cosf(a) * 120.f * e, y = cy + sinf(a) * 120.f * e + 46.f * age * age;
+            SDL_Color sp = c;
+            sp.a = (Uint8)(255 * (1.f - age) * g_fxA);
+            aaCircle(r, x, y, 3.4f * (1.f - 0.5f * age), sp);
+        }
+    }
+    for (int i = 0; i < 80; i++) {  // kar
+        float sp = 22.f + (i % 7) * 9.f;
+        float y = fmodf(i * 97.f + t * sp, H + 20.f) - 10.f;
+        float x = (float)((i * 173) % W) + 18.f * sinf(t * 0.8f + i);
+        fillCircle(r, x, y, 1.f + (i % 4 > 1 ? 2 : 1), FA({255, 255, 255, (Uint8)(120 + (i % 4) * 34)}));
+    }
+}
+
+static void drawThemeFx(SDL_Renderer *r, int th, Uint64) {
+    float t = (float)g_animT;
+    if (th == 1) fxSunset(r, t);
+    else if (th == 2) fxAurora(r, t);
+    else if (th == 3) fxNewYear(r, t);
 }
 
 static bool inRect(int x, int y, SDL_Rect r) {
@@ -1003,8 +1271,19 @@ static const int CTRL_Y = 574, PREV_X = 976, PLAY_X = 1066, NEXT_X = 1156, PLAY_
 // Ses cubuklari: Spotify (kartin altinda, yatay) ve bilgisayar (sol kenarda, dikey)
 static const int SPV_X0 = 966, SPV_X1 = 1216, SPV_Y = 654;
 static const int PCV_X = 58, PCV_Y0 = 84, PCV_Y1 = 586;
-static bool inSpV(int x, int y) { return x >= SPV_X0 - 22 && x <= SPV_X1 + 24 && abs(y - SPV_Y) <= 30; }
-static bool inPcV(int x, int y) { return abs(x - PCV_X) <= 38 && y >= PCV_Y0 - 28 && y <= PCV_Y1 + 28; }
+// Dokunma alanlari goruntuden cok daha genis: Spotify cubugu = simgeden ucuna 70 px yuksek bant (kontrol dugmelerinin altinda),
+// PC cubugu = sol seridin tamami (tuslarin hemen oncesine kadar)
+static bool inSpV(int x, int y) { return x >= SPV_X0 - 76 && x <= SPV_X1 + 40 && y >= 632 && y <= 708; }
+static bool inPcV(int x, int y) { return x >= 0 && x <= 96 && y >= 0 && y <= H; }
+// Uygulama sesleri (PC ses cubuguna kisa dokunulunca acilir): tam ekran mikser. Her uygulama bir sutun:
+// ustte logosu, ortada dikey kaydirici, altta yuzde ve hoparlor (logoya ya da hoparlore dokun: sustur)
+static const SDL_Rect MIX_CLOSE = {1136, 28, 100, 60};
+static const int MIX_MAX = 8, MIX_COLW = 140, MIX_GAP = 14, MIX_LOGO_Y = 112, MIX_LOGO = 108, MIX_TY0 = 268, MIX_TY1 = 540,
+                 MIX_PCT_Y = 580, MIX_SPK_Y = 632, MIX_CARD_Y = 96, MIX_CARD_H = 580, MIX_NAME_Y = 242;
+static int mixColX(int n, int i) {  // i. sutunun merkezi (sutunlar ekranda ortalanir)
+    int total = n * MIX_COLW + (n - 1) * MIX_GAP;
+    return (W - total) / 2 + i * (MIX_COLW + MIX_GAP) + MIX_COLW / 2;
+}
 
 enum { P_PREV = 100, P_PLAY, P_NEXT };
 
@@ -1128,6 +1407,56 @@ static inline float easeOut(float t) {
     t = t < 0 ? 0 : t > 1 ? 1 : t;
     return 1.f - (1.f - t) * (1.f - t) * (1.f - t);
 }
+// ---------------- animasyon altyapisi: tum hareketler kare hizindan bagimsizdir (sure = gercek zaman)
+static float g_dt = 1.f / 60.f;  // son karenin suresi (sn); her karenin basinda guncellenir
+static inline float clamp01(float t) { return t < 0 ? 0 : t > 1 ? 1 : t; }
+static inline float easeIn(float t) { t = clamp01(t); return t * t * t; }
+static inline float easeInOut(float t) {
+    t = clamp01(t);
+    return t < 0.5f ? 4 * t * t * t : 1 - powf(-2 * t + 2, 3) / 2;
+}
+// hafif tasan (yay gibi) giris egrisi
+static inline float easeOutBack(float t, float s = 1.2f) {
+    t = clamp01(t) - 1.f;
+    return 1.f + t * t * ((s + 1.f) * t + s);
+}
+// Eski "v += (hedef - v) * f" (60 fps'te f) davranisinin kare hizindan bagimsiz karsiligi
+static inline void smoothTo(float &v, float target, float f60) {
+    v += (target - v) * (1.f - powf(1.f - f60, g_dt * 60.f));
+}
+// Yay: hedefe hizla ve yumusakca yaklasir; yon degisince hiz sureklidir (acilirken kapatma ziplamaz).
+// z >= 1: kritik sonum (tasmaz), z < 1: az miktar tasar. w: hiz (rad/sn).
+struct Spring {
+    float x = 0.f, v = 0.f;
+    void step(float target, float w, float z = 1.f) {
+        const float dt = g_dt, d = x - target;
+        if (z >= 1.f) {
+            const float e = expf(-w * dt), j = v + w * d;
+            x = target + (d + j * dt) * e;
+            v = (v - j * w * dt) * e;
+        } else {
+            const float wd = w * sqrtf(1.f - z * z), e = expf(-z * w * dt), c = cosf(wd * dt), s = sinf(wd * dt);
+            const float a = d, b = (v + z * w * d) / wd;
+            x = target + e * (a * c + b * s);
+            v = e * (-z * w * (a * c + b * s) + wd * (-a * s + b * c));
+        }
+    }
+    void snap(float t) { x = t; v = 0.f; }
+};
+
+// Uygulama sesleri sayfasindaki bir kartin animasyon durumu (uygulama adina gore saklanir)
+struct MixCard {
+    Spring k;               // giris/cikis yayi (0..1, giriste hafif tasar)
+    float x = 0.f;          // gosterilen yatay merkez (liste degisince yumusakca kayar)
+    float dv = 0.f;         // gosterilen ses seviyesi
+    float muteK = 0.f;      // susturma gecisi (0..1)
+    float dragK = 0.f;      // tutma geri bildirimi (0..1)
+    Uint64 goAt = 0;        // kademeli giris/cikis icin baslama ani
+    Uint64 muteAt = 0;      // son sustur dokunusu (basma animasyonu)
+    bool init = false, present = false;
+    int idx = 0;
+    AppVol app;             // son bilinen uygulama verisi (listeden cikinca solarak kaybolurken kullanilir)
+};
 
 int main(int, char **) {
     SocketInitConfig cfg = *socketGetDefaultInitConfig();
@@ -1168,10 +1497,24 @@ int main(int, char **) {
     PadState pad;
     padInitializeDefault(&pad);
     hidInitializeTouchScreen();
+    timeInitialize();  // sistem saati (sag alttaki saat gostergesi)
+    psmInitialize();   // pil yuzdesi ve sarj durumu
 
     std::vector<u32> prevFingers;
     // ses cubuklari durumu (Spotify: yatay, PC: dikey)
     bool dragSp = false, dragPc = false;
+    bool pcPending = false;  // PC cubuguna basildi: henuz tik mi surukleme mi belli degil
+    Uint64 pcPressAt = 0;
+    int pcPressY = 0;
+    bool mixOpen = false, mixDragOn = false;  // uygulama ses karti acik mi; bir kaydirici surukleniyor mu
+    float mixK = 0.f;                         // acilma animasyonu
+    Spring mixSp;                             // sayfa acilma yayi
+    Spring pgSp;                              // sayfa noktasi (etkin nokta) yayi
+    std::map<std::string, MixCard> mixCards;  // kart animasyon durumlari
+    bool mixPrevOpen = false;
+    Uint64 mixReqAt = 0, mixAppAt = 0;        // son APPS? istegi, son APPVOL gonderimi
+    std::string mixDrag;                      // surklenen uygulama
+    u32 mixDragId = 0;
     u32 dragSpId = 0, dragPcId = 0;
     float spVal = 0.5f, pcVal = 0.5f, spLast = -1.f, pcLast = -1.f;
     float spK = 0.f, pcK = 0.f, spShow = 0.f, pcShow = 0.f;
@@ -1179,6 +1522,7 @@ int main(int, char **) {
     TitleLayout tl, tlF;  // sarki adi/sanatci yerlesimi: ana kart / tam ekran (sarki degisince hesaplanir)
     bool fullOpen = false, lyrInit = false;  // tam ekran gorunum acik mi, sozler konumu hazir mi
     float fv = 0.f, lyrScroll = 0.f;         // acilma animasyonu (0..1), sozlerin yumusak kayma konumu
+    Spring fvSp, lyrSp;                      // tam ekran acilma yayi, sozlerin kayma yayi
     Uint64 pressedAt[110] = {0};  // her dokunma noktasinin basilma ani (animasyon zarfi icin)
     // Uzun basma: uzun-eylemli tusa dokununca beklenir; 600 ms'den once birakilirsa kisa, tutulursa uzun eylem calisir
     int holdTile = -1;
@@ -1204,6 +1548,7 @@ int main(int, char **) {
     bool quitReq = false;
     int askReq = 0;  // 1: IP, 2: port (sistem klavyesi dongu icinde guvenli yerde acilir)
     float ovK = 0.f;
+    Spring ovSp;  // baglanti penceresi acilma yayi
     Uint64 ovBlock = 0, ovPress[4] = {0, 0, 0, 0}, ovMsgAt = 0;
     std::string ovMsg;
     bool ovMsgErr = false;
@@ -1213,6 +1558,7 @@ int main(int, char **) {
         u64 kd = padGetButtonsDown(&pad);
         if ((kd & HidNpadButton_Plus) || quitReq) break;
         if ((kd & HidNpadButton_B) && fullOpen) fullOpen = false;  // B: tam ekrandan geri
+        if ((kd & HidNpadButton_B) && mixOpen) mixOpen = false;    // B: uygulama ses kartini kapat
         if (!fullOpen && g_pageCnt > 1) {  // sol/sag tetik tuslari (L/R): onceki/sonraki sayfa
             if ((kd & HidNpadButton_L) && g_pageIdx > 0) sendText("PAGE|-1");
             if ((kd & HidNpadButton_R) && g_pageIdx + 1 < g_pageCnt) sendText("PAGE|1");
@@ -1222,6 +1568,17 @@ int main(int, char **) {
         }
 
         Uint64 now = SDL_GetTicks64();
+        {   // kare suresi (mikrosaniye hassasiyetli): animasyonlar kare hizindan bagimsiz ilerler
+            static Uint64 lastPc = 0;
+            const Uint64 pc = SDL_GetPerformanceCounter();
+            if (lastPc) {
+                double d = (double)(pc - lastPc) / (double)SDL_GetPerformanceFrequency();
+                if (d > 0.0125 && d < 0.0215) d = 1.0 / 60.0;  // vsync'e oturmus kare: olcum titremesini yut
+                g_dt = (float)(d < 0.001 ? 0.001 : d > 0.05 ? 0.05 : d);
+            }
+            lastPc = pc;
+        }
+        g_animT += g_dt;
         {   // takilan kare (hitch) tespiti
             static Uint64 lastFrame = 0;
             if (lastFrame && now - lastFrame > 34) LOG("HITCH frame=%llu ms", (unsigned long long)(now - lastFrame));
@@ -1238,7 +1595,7 @@ int main(int, char **) {
                 cnt++;
             }
             if (!cnt) o += snprintf(hb + o, sizeof(hb) - o, "0");
-            snprintf(hb + o, sizeof(hb) - o, "|%u", g_lyrDone);
+            snprintf(hb + o, sizeof(hb) - o, "|%u|%u", g_lyrDone, g_walDone);
             sendHello(hb);
             lastHello = now;
         }
@@ -1248,8 +1605,11 @@ int main(int, char **) {
         bool connected = g_lastRecv && (g_lastRecv >= now || now - g_lastRecv < 12000);
         g_linked = connected;
         const bool overlay = !connected && now > 4000;  // acilista PC'nin bulunmasi icin birkac sn beklenir
-        ovK += ((overlay ? 1.f : 0.f) - ovK) * 0.2f;
-        if (!overlay && ovK < 0.01f) ovK = 0.f;
+        if (mixOpen && !connected) mixOpen = false;     // baglanti koptuysa uygulama karti kapansin
+        ovSp.step(overlay ? 1.f : 0.f, 13.f);
+        ovSp.x = clamp01(ovSp.x);
+        if (!overlay && ovSp.x < 0.004f) ovSp.snap(0.f);
+        ovK = ovSp.x;
         if (overlay && ovK > 0.5f) {
             if (kd & HidNpadButton_A) askReq = 1;
             if (kd & HidNpadButton_Y) askReq = 2;
@@ -1291,7 +1651,76 @@ int main(int, char **) {
         };
         HidTouchScreenState ts = {0};
         std::vector<u32> cur;
-        if (hidGetTouchScreenStates(&ts, 1) && ts.count > 0) {
+        bool gotTouch = hidGetTouchScreenStates(&ts, 1) && ts.count > 0;
+        if (mixOpen) {  // uygulama ses karti acikken dokunmalar yalnizca ona gider
+            for (s32 i = 0; i < ts.count; i++) cur.push_back(ts.touches[i].finger_id);
+            for (s32 i = 0; i < ts.count && mixOpen; i++) {
+                u32 id = ts.touches[i].finger_id;
+                int x = (int)ts.touches[i].x, y = (int)ts.touches[i].y;
+                bool isNew = true;
+                for (u32 p : prevFingers)
+                    if (p == id) isNew = false;
+                if (!isNew) continue;
+                if (inRect(x, y, MIX_CLOSE)) {  // kapat
+                    mixOpen = false;
+                    break;
+                }
+                const int nA = std::min((int)g_apps.size(), MIX_MAX);
+                for (int r = 0; r < nA; r++) {
+                    AppVol &a = g_apps[r];
+                    int cx = mixColX(nA, r);
+                    bool onLogo = abs(x - cx) <= MIX_LOGO / 2 + 8 && y >= MIX_LOGO_Y - 8 && y <= MIX_LOGO_Y + MIX_LOGO + 8;
+                    bool onSpk = abs(x - cx) <= MIX_COLW / 2 && abs(y - MIX_SPK_Y) <= 34;  // susturma dugmesi (genis)
+                    if (onLogo || onSpk) {  // logo ya da susturma dugmesi: sustur / ac
+                        a.mute = !a.mute;
+                        mixCards[a.name].muteAt = now;  // basma animasyonu
+                        a.lockUntil = now + 1500;
+                        char m[96];
+                        snprintf(m, sizeof(m), "APPMUTE|%s|%d", a.name.c_str(), a.mute ? 1 : 0);
+                        sendText(m);
+                        break;
+                    }
+                    if (abs(x - cx) <= MIX_COLW / 2 + MIX_GAP / 2 && y >= MIX_NAME_Y - 6 && y <= MIX_PCT_Y + 20) {  // dikey kaydirici: kartin orta bolumunun tamami
+                        mixDrag = a.name;
+                        mixDragId = id;
+                        mixDragOn = true;
+                        break;
+                    }
+                }
+            }
+            if (mixDragOn) {  // kaydirici parmagi takip et
+                bool held = false;
+                for (s32 i = 0; i < ts.count; i++) {
+                    if (ts.touches[i].finger_id != mixDragId) continue;
+                    held = true;
+                    if (AppVol *a = findApp(mixDrag)) {
+                        float v = (float)(MIX_TY1 - (int)ts.touches[i].y) / (MIX_TY1 - MIX_TY0);  // yukari = yuksek ses
+                        a->vol = v < 0 ? 0 : v > 1 ? 1 : v;
+                        a->lockUntil = now + 1200;
+                        if (now - mixAppAt > 60) {
+                            char m[96];
+                            snprintf(m, sizeof(m), "APPVOL|%s|%d", a->name.c_str(), (int)(a->vol * 1000 + 0.5f));
+                            sendText(m);
+                            mixAppAt = now;
+                        }
+                    }
+                }
+                if (!held) {  // parmak kalktı: son degeri gonder
+                    mixDragOn = false;
+                    if (AppVol *a = findApp(mixDrag)) {
+                        char m[96];
+                        snprintf(m, sizeof(m), "APPVOL|%s|%d", a->name.c_str(), (int)(a->vol * 1000 + 0.5f));
+                        sendText(m);
+                    }
+                }
+            }
+            if (mixOpen && now - mixReqAt > 900) {  // liste ve seviyeler PC'den yenilensin
+                sendText("APPS?");
+                mixReqAt = now;
+            }
+            gotTouch = false;
+        }
+        if (gotTouch) {
             for (s32 i = 0; i < ts.count; i++) {
                 u32 id = ts.touches[i].finger_id;
                 cur.push_back(id);
@@ -1326,7 +1755,7 @@ int main(int, char **) {
                     continue;
                 }
                 if (fullOpen) {  // tam ekran "calan sarki" gorunumu: yalnizca kendi dokunma alanlari
-                    if (x >= FV_VX0 - 26 && x <= FV_VX1 + 26 && abs(y - FV_VY) <= 34) {
+                    if (x >= FV_VX0 - 76 && x <= FV_VX1 + 56 && y >= FV_VY - 58 && y <= H) {  // genis dokunma bandi
                         dragSp = true;
                         dragSpId = id;
                     } else if (inCircle(x, y, FRX, FX_Y, 56)) {
@@ -1349,6 +1778,9 @@ int main(int, char **) {
                 } else if (inPcV(x, y)) {  // bilgisayar ses cubugu
                     dragPc = true;
                     dragPcId = id;
+                    pcPending = true;
+                    pcPressAt = now;
+                    pcPressY = y;
                 } else if (inRect(x, y, {CARD.x, ARTR.y, CARD.w, BAR_Y - 30 - ARTR.y})) {
                     fullOpen = true;  // kapak / sarki adi uzerine basinca tam ekran gorunum
                 } else if (inCircle(x, y, PLAY_X, CTRL_Y, PLAY_R + 18)) {
@@ -1535,63 +1967,132 @@ int main(int, char **) {
             }
             if (dragPc) {
                 if (touchPos(dragPcId, tx, ty2)) {
-                    float v = (float)(PCV_Y1 - ty2) / (PCV_Y1 - PCV_Y0);
-                    pcVal = v < 0 ? 0 : v > 1 ? 1 : v;
-                    g_pcLock = now + 1500;
-                    if (now - pcSent > 60 && fabsf(pcVal - pcLast) > 0.004f) {
-                        sendVol("PCVOL", pcVal);
-                        pcSent = now;
-                        pcLast = pcVal;
+                    if (pcPending && (abs(ty2 - pcPressY) >= 14 || now - pcPressAt >= 400)) pcPending = false;
+                    if (!pcPending) {  // kisa dokunma (tik) ise ses degismez; surukleme baslayinca degisir
+                        float v = (float)(PCV_Y1 - ty2) / (PCV_Y1 - PCV_Y0);
+                        pcVal = v < 0 ? 0 : v > 1 ? 1 : v;
+                        g_pcLock = now + 1500;
+                        if (now - pcSent > 60 && fabsf(pcVal - pcLast) > 0.004f) {
+                            sendVol("PCVOL", pcVal);
+                            pcSent = now;
+                            pcLast = pcVal;
+                        }
                     }
                 } else {
                     dragPc = false;
-                    sendVol("PCVOL", pcVal);
-                    pcLast = pcVal;
-                    g_pcLock = now + 1500;
+                    if (pcPending) {  // tik: uygulama ses karti acilir
+                        pcPending = false;
+                        mixOpen = true;
+                        mixReqAt = 0;
+                    } else {
+                        sendVol("PCVOL", pcVal);
+                        pcLast = pcVal;
+                        g_pcLock = now + 1500;
+                    }
                 }
             }
             // surukleme yokken PC'nin bildirdigi gercek seviyeye yumusakca yaklas
-            if (!dragSp && now >= g_spLock && g_spVol >= 0) spVal += (g_spVol - spVal) * 0.3f;
-            if (!dragPc && now >= g_pcLock && g_pcVol >= 0) pcVal += (g_pcVol - pcVal) * 0.3f;
-            spK += ((dragSp ? 1.f : 0.f) - spK) * 0.3f;
-            pcK += ((dragPc ? 1.f : 0.f) - pcK) * 0.3f;
+            if (!dragSp && now >= g_spLock && g_spVol >= 0) smoothTo(spVal, g_spVol, 0.3f);
+            if (!dragPc && now >= g_pcLock && g_pcVol >= 0) smoothTo(pcVal, g_pcVol, 0.3f);
+            smoothTo(spK, dragSp ? 1.f : 0.f, 0.3f);
+            smoothTo(pcK, dragPc ? 1.f : 0.f, 0.3f);
             // yuzde baloncugu: surukleme sirasinda ve biraz sonrasina kadar gorunur
-            spShow += ((dragSp || now < g_spLock ? 1.f : 0.f) - spShow) * 0.25f;
-            pcShow += ((dragPc || now < g_pcLock ? 1.f : 0.f) - pcShow) * 0.25f;
+            smoothTo(spShow, dragSp || now < g_spLock ? 1.f : 0.f, 0.25f);
+            smoothTo(pcShow, dragPc || now < g_pcLock ? 1.f : 0.f, 0.25f);
         }
 
         // ---------------- tema rengi (kapaktan), yumusak gecis
         // artId kisa sureligine 0 gelirse (sarki gecisi) kapagi/rengi hemen birakma
         if (g_np.artId != 0) lastArtNonZero = now;
         bool artActive = g_artTex && (now - lastArtNonZero < 2000);
-        SDL_Color target = artActive ? g_avg : DEFAULT_AVG;
-        tr += (target.r - tr) * 0.07f;
-        tg += (target.g - tg) * 0.07f;
-        tb += (target.b - tb) * 0.07f;
+        const Theme &TT = THEMES[g_theme];  // secili temanin hedef renkleri (asagida yumusak gecisle uygulanir)
+        SDL_Color target = artActive ? g_avg
+                           : g_theme ? SDL_Color{(Uint8)(TT.accent.r * 0.55f), (Uint8)(TT.accent.g * 0.55f), (Uint8)(TT.accent.b * 0.55f), 255}
+                                     : DEFAULT_AVG;
+        smoothTo(tr, target.r, 0.07f);
+        smoothTo(tg, target.g, 0.07f);
+        smoothTo(tb, target.b, 0.07f);
         float mx = fmaxf(tr, fmaxf(tg, tb));
         float kk = mx > 150.f ? 150.f / mx : 1.f;  // cok acik kapaklarda yazi okunurlugu
         SDL_Color tint = {(Uint8)(tr * kk), (Uint8)(tg * kk), (Uint8)(tb * kk), 255};
         const SDL_Color BASE = {10, 10, 14, 255};
 
+        // Tema renkleri: tema degisince renkler ani degil, yumusak gecerek degisir
+        static float thF[9][4];
+        static bool thInit = false;
+        Theme TH;
+        SDL_Color mixFillT;
+        float glowA1, glowA2;
+        {
+            SDL_Color tg9[7] = {g_theme ? TT.bgTop : lerpc(BASE, tint, 0.30f), g_theme ? TT.bgBot : BASE, TT.t1, TT.t2, TT.rim,
+                                g_theme ? TT.accent : tint,
+                                g_theme ? lighten(TT.accent, 0.25f) : SDL_Color{91, 140, 255, 255}};
+            const float gt[2] = {g_theme ? 40.f : 70.f, g_theme ? 30.f : 55.f};
+            for (int i = 0; i < 7; i++) {
+                const float v[4] = {(float)tg9[i].r, (float)tg9[i].g, (float)tg9[i].b, (float)tg9[i].a};
+                for (int c = 0; c < 4; c++) {
+                    if (!thInit) thF[i][c] = v[c];
+                    else smoothTo(thF[i][c], v[c], 0.11f);
+                }
+            }
+            for (int i = 0; i < 2; i++) {
+                if (!thInit) thF[7][i] = gt[i];
+                else smoothTo(thF[7][i], gt[i], 0.11f);
+            }
+            thInit = true;
+            auto col = [&](int i) {
+                return SDL_Color{(Uint8)(thF[i][0] + 0.5f), (Uint8)(thF[i][1] + 0.5f), (Uint8)(thF[i][2] + 0.5f), (Uint8)(thF[i][3] + 0.5f)};
+            };
+            TH.bgTop = col(0);
+            TH.bgBot = col(1);
+            TH.t1 = col(2);
+            TH.t2 = col(3);
+            TH.rim = col(4);
+            TH.accent = col(5);
+            mixFillT = col(6);
+            glowA1 = thF[7][0];
+            glowA2 = thF[7][1];
+        }
+
         // ---------------- cizim: arka plan
-        roundPoly(ren, 0, 0, W, H, 0, lerpc(BASE, tint, 0.30f), BASE);
-        glow(ren, 120, 700, 520, tint, 70);
-        glow(ren, 1000, 60, 420, lerpc(tint, WHITE, 0.15f), 55);
+        const SDL_Color thTop = TH.bgTop;
+        const SDL_Color thBot = TH.bgBot;
+        roundPoly(ren, 0, 0, W, H, 0, thTop, thBot);
+        if (g_walTex) {  // duvar kagidi: arka planin ustune; yazilarin okunmasi icin hafif karartma
+            SDL_RenderCopy(ren, g_walTex, nullptr, nullptr);
+            fillRoundRect(ren, 0, 0, W, H, 0, {6, 6, 10, 120});
+        }
+        {   // tema efekti: tema degisince eskisi solar, yenisi yavasca belirir
+            static int fxTheme = 0;
+            static float fxA = 0.f;
+            smoothTo(fxA, g_theme == fxTheme ? 1.f : 0.f, 0.16f);
+            if (g_theme != fxTheme && fxA < 0.05f) fxTheme = g_theme;
+            if (fxTheme && fxA > 0.004f) {
+                g_fxA = fxA;
+                drawThemeFx(ren, fxTheme, now);
+                g_fxA = 1.f;
+            }
+        }
+        const SDL_Color gcol = TH.accent;
+        glow(ren, 120, 700, 520, gcol, (Uint8)(glowA1 + 0.5f));
+        glow(ren, 1000, 60, 420, lerpc(gcol, WHITE, 0.15f), (Uint8)(glowA2 + 0.5f));
 
         // ---------------- sol: logo karolari (notr renk)
         for (int i = 0; i < (int)g_macros.size(); i++) {
             Macro &m = g_macros[i];
             float p = env(i);
-            SDL_Rect rc = m.rect;
-            if (g_pageAt && now >= g_pageAt && now - g_pageAt < 320)  // yeni sayfa yandan kayarak girer
-                rc.x += (int)(g_pageDir * (1.f - easeOut((float)(now - g_pageAt) / 320.f)) * 240.f);
-            int shrink = (int)(rc.w * 0.085f * p);  // basinca yumusakca kuculur
+            SDL_FRect rc = {(float)m.rect.x, (float)m.rect.y, (float)m.rect.w, (float)m.rect.h};
+            if (g_pageAt && now >= g_pageAt && now - g_pageAt < 460) {  // yeni sayfa yandan kayarak girer: sutunlar farkli mesafeden, hafif tasarak oturur
+                float tp = (float)(now - g_pageAt) / 440.f;
+                rc.x += g_pageDir * (1.f - easeOutBack(tp, 0.8f)) * 240.f * (1.f + 0.16f * (float)(i % 3));
+            }
+            float shrink = rc.w * 0.085f * p;  // basinca yumusakca kuculur
             rc.x += shrink; rc.y += shrink; rc.w -= 2 * shrink; rc.h -= 2 * shrink;
-            SDL_Color t1 = lighten({50, 50, 58, 235}, 0.16f * p);
-            SDL_Color t2 = lighten({28, 28, 34, 235}, 0.16f * p);
+            SDL_Color t1 = lighten(TH.t1, 0.16f * p);
+            SDL_Color t2 = lighten(TH.t2, 0.16f * p);
             roundPoly(ren, rc.x, rc.y, rc.w, rc.h, 38, t1, t2);
-            fillRoundRect(ren, rc.x + 26, rc.y + 3, rc.w - 52, 2, 1, {255, 255, 255, 40});
-            int cx = rc.x + rc.w / 2, cy = rc.y + rc.h / 2;
+            fillRoundRect(ren, rc.x + 26, rc.y + 3, rc.w - 52, 2, 1, TH.rim);
+            const float cx = rc.x + rc.w / 2, cy = rc.y + rc.h / 2;
             SDL_Texture *itex = nullptr;
             if (m.iconId) {
                 auto it = g_ico.find(m.iconId);
@@ -1602,7 +2103,7 @@ int main(int, char **) {
             }
             static float offA[10] = {0};  // kapali durumuna yumusak gecis (0..1)
             float &oa = offA[i % 10];
-            oa += ((m.off ? 1.f : 0.f) - oa) * 0.25f;
+            smoothTo(oa, m.off ? 1.f : 0.f, 0.25f);
             const bool hasLabel = !m.label.empty() && m.widget == 0;
             if (m.widget) {  // sistem gostergesi: halka + deger
                 SDL_Color ink = {255, 255, 255, 255};
@@ -1644,13 +2145,13 @@ int main(int, char **) {
             } else
             // Simge degisirken (yeni simge geliyorsa) eskisi gorunmeye devam eder: numara/bos kare flasi olmaz
             if (itex) {
-                int sz = rc.w * (m.fold ? (hasLabel ? 66 : 80) : (hasLabel ? 50 : 60)) / 100;
-                int icy = cy - (hasLabel ? rc.h * (m.fold ? 6 : 8) / 100 : 0);
-                SDL_Rect d = {cx - sz / 2, icy - sz / 2, sz, sz};
+                const float sz = rc.w * (m.fold ? (hasLabel ? 66 : 80) : (hasLabel ? 50 : 60)) / 100.f;
+                const float icy = cy - (hasLabel ? rc.h * (m.fold ? 6 : 8) / 100.f : 0.f);
+                SDL_FRect d = {cx - sz / 2, icy - sz / 2, sz, sz};
                 Uint8 g = (Uint8)(255 - 125 * oa);
                 SDL_SetTextureColorMod(itex, g, g, g);
                 SDL_SetTextureAlphaMod(itex, (Uint8)(255 - 90 * oa));
-                SDL_RenderCopy(ren, itex, nullptr, &d);
+                SDL_RenderCopyF(ren, itex, nullptr, &d);
                 SDL_SetTextureColorMod(itex, 255, 255, 255);
                 SDL_SetTextureAlphaMod(itex, 255);
                 if (oa > 0.02f) {  // kirmizi capraz cizgi (beyaz konturlu), simgenin sol-ust -> sag-alt
@@ -1668,9 +2169,9 @@ int main(int, char **) {
             // durum noktasi: kayit/yayin = nabiz atan kirmizi, secili sahne = yesil
             static float actA[10] = {0};
             float &aa_ = actA[i % 10];
-            aa_ += (((m.act || m.on) ? 1.f : 0.f) - aa_) * 0.2f;
+            smoothTo(aa_, (m.act || m.on) ? 1.f : 0.f, 0.2f);
             if (aa_ > 0.02f) {
-                float pulse = m.act ? 0.65f + 0.35f * sinf((float)now * 0.007f) : 1.f;
+                float pulse = m.act ? 0.65f + 0.35f * sinf((float)g_animT * 7.f) : 1.f;
                 SDL_Color dc = (m.act ? SDL_Color{239, 68, 68, 255} : SDL_Color{34, 197, 94, 255});
                 dc.a = (Uint8)(255 * aa_ * pulse);
                 aaCircle(ren, (float)(rc.x + rc.w - 30), (float)(rc.y + 30), 15.f * (0.8f + 0.2f * aa_), {255, 255, 255, (Uint8)(60 * aa_)});
@@ -1704,9 +2205,12 @@ int main(int, char **) {
         // sayfa noktalari (birden fazla sayfa varsa): etkin sayfa buyuk ve beyaz
         if (g_pageCnt > 1) {
             float sp = 22.f, x0 = 100 + 752 / 2.f - sp * (g_pageCnt - 1) / 2.f;
-            for (int k = 0; k < g_pageCnt; k++) {
-                bool a = k == g_pageIdx;
-                aaCircle(ren, x0 + sp * k, 708.f, a ? 5.5f : 4.f, a ? SDL_Color{255, 255, 255, 235} : SDL_Color{255, 255, 255, 70});
+            pgSp.step((float)g_pageIdx, 15.f, 0.8f);  // etkin nokta yayla kayar, giderken hafif uzar
+            if (pgSp.x < -0.5f || pgSp.x > g_pageCnt - 0.5f) pgSp.snap((float)g_pageIdx);
+            for (int k = 0; k < g_pageCnt; k++) aaCircle(ren, x0 + sp * k, 708.f, 4.f, {255, 255, 255, 70});
+            {
+                const float stretch = 11.f + 10.f * clamp01(fabsf(pgSp.v) / 4.f);
+                aaRRect(ren, x0 + sp * pgSp.x - stretch / 2, 708.f - 5.5f, stretch, 11.f, 5.5f, {255, 255, 255, 235});
             }
         }
 
@@ -1808,8 +2312,8 @@ int main(int, char **) {
 
         // ekolayzer: genlik yumusakca acilip kapanir
         {
-            eqAmp += ((g_np.playing && connected ? 1.f : 0.f) - eqAmp) * 0.12f;
-            float t = now / 1000.f;
+            smoothTo(eqAmp, g_np.playing && connected ? 1.f : 0.f, 0.12f);
+            float t = (float)g_animT;
             for (int b = 0; b < 4; b++) {
                 float hgt = 6.f + eqAmp * (2.f + 18.f * fabsf(sinf(t * (3.1f + b * 1.3f) + b * 1.7f)));
                 int bx = ARTR.x + 300 - eqW + b * 9;
@@ -1821,7 +2325,7 @@ int main(int, char **) {
         double pos = g_np.posMs + (g_np.playing ? (double)(now - g_np.stamp) : 0);
         if (pos > g_np.durMs) pos = g_np.durMs;
         float frac = g_np.durMs > 0 ? (float)(pos / g_np.durMs) : 0.f;
-        dispFrac += (frac - dispFrac) * 0.28f;
+        smoothTo(dispFrac, frac, 0.28f);
         fillRoundRect(ren, BAR_X, BAR_Y, BAR_W, BAR_H, 3, {255, 255, 255, 50});
         int fw = (int)(BAR_W * dispFrac);
         if (fw > 0) fillRoundRect(ren, BAR_X, BAR_Y, fw < 6 ? 6 : fw, BAR_H, 3, WHITE);
@@ -1837,7 +2341,7 @@ int main(int, char **) {
 
         // oynat <-> duraklat: iki simge birbirine donusur (buyuyup solarak)
         {
-            pm += ((g_np.playing ? 1.f : 0.f) - pm) * 0.24f;
+            smoothTo(pm, g_np.playing ? 1.f : 0.f, 0.24f);
             playButton(ren, PLAY_X, CTRL_Y, PLAY_R, pm, env(P_PLAY), 1.f);
         }
 
@@ -1872,18 +2376,29 @@ int main(int, char **) {
         drawText(ren, fTiny, st, {255, 255, 255, 110}, 46, 708, 0, true);
 
         // ================= tam ekran "calan sarki" gorunumu (karta dokununca acilir)
-        fv += ((fullOpen ? 1.f : 0.f) - fv) * 0.2f;
-        if (fullOpen ? fv > 0.995f : fv < 0.01f) fv = fullOpen ? 1.f : 0.f;
-        if (fv > 0.01f) {
+        fvSp.step(fullOpen ? 1.f : 0.f, 12.5f);
+        fvSp.x = clamp01(fvSp.x);
+        if (fullOpen ? fvSp.x > 0.997f : fvSp.x < 0.004f) fvSp.snap(fullOpen ? 1.f : 0.f);
+        fv = fvSp.x;
+        if (fv > 0.004f) {
+            // Ogeler kademeli girer / ters kademeli cikar: her ogenin kendi ilerlemesi (gecikmeli), asagidan yumusak kayma
+            auto stg = [&](float d) { return clamp01((fv - d) / (1.f - d)); };
+            auto ofs = [](float k) { return (1.f - k) * (1.f - k) * 40.f; };
+            auto mkAl = [](float k) {
+                return [k](SDL_Color c, float m = 1.f) {
+                    c.a = (Uint8)(c.a * k * m);
+                    return c;
+                };
+            };
             const float fk = fv;
-            const int ay = (int)((1.f - fk) * 28);  // asagidan yukari kayarak belirir
+            const int ay = (int)ofs(fk);  // kapak: asagidan yukari kayarak belirir
             const Uint8 A255 = (Uint8)(255 * fk);
             auto Al = [&](SDL_Color c, float k = 1.f) {
                 c.a = (Uint8)(c.a * fk * k);
                 return c;
             };
-            SDL_Color bgTop = lerpc(BASE, tint, 0.30f);
-            roundPoly(ren, 0, 0, W, H, 0, Al(bgTop), Al(BASE));
+            SDL_Color bgTop = thTop;
+            roundPoly(ren, 0, 0, W, H, 0, Al(bgTop), Al(thBot));
             glow(ren, 1100, 60, 420, lerpc(tint, WHITE, 0.15f), (Uint8)(55 * fk));
 
             // kapak (kayma gecisi ana kartla ayni); koseler arka plana boyanan maskelerle yuvarlanir
@@ -1907,8 +2422,8 @@ int main(int, char **) {
                 SDL_RenderSetClipRect(ren, nullptr);
                 SDL_SetTextureAlphaMod(g_artTex, 255);
                 if (g_artPrev) SDL_SetTextureAlphaMod(g_artPrev, 255);
-                SDL_Color ct = lerpc(bgTop, BASE, (float)(fr.y + CORNER_R / 2) / H);
-                SDL_Color cb = lerpc(bgTop, BASE, (float)(fr.y + fr.h - CORNER_R / 2) / H);
+                SDL_Color ct = lerpc(bgTop, thBot, (float)(fr.y + CORNER_R / 2) / H);
+                SDL_Color cb = lerpc(bgTop, thBot, (float)(fr.y + fr.h - CORNER_R / 2) / H);
                 SDL_SetTextureAlphaMod(g_corner, A255);
                 drawCorners(ren, g_corner, CORNER_R, fr, ct, cb);
                 SDL_SetTextureAlphaMod(g_corner, 255);
@@ -1918,7 +2433,10 @@ int main(int, char **) {
 
             // ilerleme cubugu (kapagin altinda, dokunarak sarilir)
             {
-                int by = FB_Y + ay;
+                const float fk = stg(0.10f);
+                const float ay = ofs(fk);
+                auto Al = mkAl(fk);
+                float by = FB_Y + ay;
                 fillRoundRect(ren, FB_X, by, FB_W, BAR_H, 3, Al({255, 255, 255, 50}));
                 int fw3 = (int)(FB_W * dispFrac);
                 if (fw3 > 0) fillRoundRect(ren, FB_X, by, fw3 < 6 ? 6 : fw3, BAR_H, 3, Al(WHITE));
@@ -1929,7 +2447,9 @@ int main(int, char **) {
 
             // sarki adi + sanatci (kapagin sagi)
             {
-                int ly = FCOV.y + ay;
+                const float fk = stg(0.12f);
+                const float ay = ofs(fk);
+                float ly = FCOV.y + ay;
                 Uint8 a1 = (Uint8)(ta * fk);
                 for (auto &ln : tlF.lines) {
                     drawText(ren, tlF.font, ln, WHITE, FTX, ly + ty, 0, false, a1);
@@ -1943,7 +2463,10 @@ int main(int, char **) {
                 // sozler alani sarki adi + sanatci blogunun hemen altindan baslar (bosluk sabit, kisa)
                 const int titleBottom = FCOV.y + (int)tlF.lines.size() * tlF.skip + 2 + TTF_FontLineSkip(tlF.afont);
                 const int FLY_T = titleBottom + 26;
-                const int areaH = FLY_B - FLY_T, cy0 = (FLY_T + FLY_B) / 2 + ay;
+                const float fk = stg(0.20f);
+                const float ay = ofs(fk);
+                const int areaH = FLY_B - FLY_T;
+                const float cy0 = (FLY_T + FLY_B) / 2 + ay;
                 double lp = pos + 250;  // satirlar biraz erken gelsin (Windows konumu hafif geriden gelir)
                 int curL = -1;
                 for (int i = 0; i < (int)g_lyr.size() && g_lyr[i].ms <= lp; i++) curL = i;
@@ -1958,11 +2481,13 @@ int main(int, char **) {
                     float target = (float)(g_lyr[ci].off + g_lyr[ci].h / 2);
                     if (!lyrInit) {
                         lyrScroll = target;
+                        lyrSp.snap(target);
                         lyrInit = true;
                     } else {
-                        lyrScroll += (target - lyrScroll) * 0.14f;
+                        lyrSp.step(target, 10.5f);  // yay: satir degisiminde kayma ivmeyle baslar ve yumusakca durur
+                        lyrScroll = lyrSp.x;
                     }
-                    SDL_Rect clip = {FTX - 12, FLY_T + ay, LYR_W + 24, areaH};
+                    SDL_Rect clip = {FTX - 12, (int)(FLY_T + ay), LYR_W + 24, areaH};
                     SDL_RenderSetClipRect(ren, &clip);
                     const int skip = TTF_FontLineSkip(fLyr);
                     for (int i = 0; i < (int)g_lyr.size(); i++) {
@@ -1987,7 +2512,9 @@ int main(int, char **) {
 
             // Spotify ses cubugu (yuzdesiz)
             {
-                int vy = FV_VY + ay;
+                const float fk = stg(0.28f);
+                const float ay = ofs(fk);
+                float vy = FV_VY + ay;
                 Uint8 dim = (Uint8)(((g_spVol >= 0 || dragSp) ? 255 : 110) * fk);
                 SDL_Color ic = lerpc(WHITE, {200, 200, 210, 255}, spK);
                 ic.a = dim;
@@ -2004,14 +2531,20 @@ int main(int, char **) {
                     quad(ren, {cx - dx + nx, cy - dy + ny}, {cx + dx + nx, cy + dy + ny}, {cx + dx - nx, cy + dy - ny},
                          {cx - dx - nx, cy - dy - ny}, c);
                 };
-                int cyx = FX_Y + ay;
-                fillCircle(ren, FRX, cyx, 38, Al({255, 255, 255, 28}));
-                slash(FRX, (float)cyx, 15.f, 5.f, 0.7854f, Al(WHITE));
-                slash(FRX, (float)cyx, 15.f, 5.f, -0.7854f, Al(WHITE));
-
-                navIcon(ren, FRX, (float)(FPREV_Y + ay), 1.6f, +1, env(P_PREV), fk);
-                navIcon(ren, FRX, (float)(FNEXT_Y + ay), 1.6f, -1, env(P_NEXT), fk);
-                playButton(ren, FRX, (float)(FPLAY_Y + ay), FPLAY_R, pm, env(P_PLAY), fk);
+                {   // carpi: ilk girer
+                    const float k = stg(0.14f);
+                    auto Al = mkAl(k);
+                    float cyx = FX_Y + ofs(k);
+                    fillCircle(ren, FRX, cyx, 38, Al({255, 255, 255, 28}));
+                    slash(FRX, cyx, 15.f, 5.f, 0.7854f, Al(WHITE));
+                    slash(FRX, cyx, 15.f, 5.f, -0.7854f, Al(WHITE));
+                }
+                {   // onceki, oynat, sonraki: yukaridan asagi sirayla
+                    const float k1 = stg(0.20f), k2 = stg(0.26f), k3 = stg(0.32f);
+                    navIcon(ren, FRX, FPREV_Y + ofs(k1), 1.6f, +1, env(P_PREV), k1);
+                    playButton(ren, FRX, FPLAY_Y + ofs(k2), FPLAY_R, pm, env(P_PLAY), k2);
+                    navIcon(ren, FRX, FNEXT_Y + ofs(k3), 1.6f, -1, env(P_NEXT), k3);
+                }
             }
         }
 
@@ -2046,7 +2579,7 @@ int main(int, char **) {
 
             drawText(ren, fTiny, L("PC IP adresi", "PC IP address", "PC-IP-Adresse", "Endereço IP do PC", "Endereço IP do PC"),
                      {150, 165, 200, 255}, OV_IP.x + 6, OV_IP.y - 16, 0, true, TA);
-            drawText(ren, fTiny, "Port", {150, 165, 200, 255}, OV_PORT.x + 6, OV_PORT.y - 16, 0, true, TA);
+            drawText(ren, fTiny, L("Port", "Port", "Port", "Port", "Port"), {150, 165, 200, 255}, OV_PORT.x + 6, OV_PORT.y - 16, 0, true, TA);
             fillRoundRect(ren, OV_IP.x, OV_IP.y, OV_IP.w, OV_IP.h, 22, A({255, 255, 255, (Uint8)(24 + 50 * flash(0))}));
             fillRoundRect(ren, OV_PORT.x, OV_PORT.y, OV_PORT.w, OV_PORT.h, 22, A({255, 255, 255, (Uint8)(24 + 50 * flash(1))}));
             drawText(ren, fArtist,
@@ -2073,12 +2606,210 @@ int main(int, char **) {
                      {130, 135, 155, 255}, c.x + c.w / 2, c.y + c.h - 32, 1, true, TA);
         }
 
+        // ---------------- uygulama sesleri sayfasi (PC ses cubuguna kisa dokununca): her uygulamanin sesi ve susturma
+        // Animasyon: sayfa yayla acilir; kartlar sirayla (kademeli) yukselir, kapanirken ters sirayla iner.
+        // Her kart kendi yayina sahip: acilma/kapanma sirasinda yon degisse bile hareket kesintisiz surer.
+        mixSp.step(mixOpen ? 1.f : 0.f, 14.f);
+        mixSp.x = clamp01(mixSp.x);
+        if (!mixOpen && mixSp.x < 0.004f) mixSp.snap(0.f);
+        mixK = mixSp.x;
+        if (mixK <= 0.f) {  // tamamen kapali: kartlar bir sonraki acilis icin sifirlanir
+            mixCards.clear();
+            mixPrevOpen = false;
+        }
+        if (mixOpen != mixPrevOpen) {  // acilis / kapanis basladi: kartlara kademeli gecikme ver
+            const int n = (int)mixCards.size();
+            for (auto &kv : mixCards) {  // sira: ekrandaki soldan saga konum (idx)
+                const int ci = kv.second.idx < n ? kv.second.idx : n - 1;
+                kv.second.goAt = now + (mixOpen ? ci * 42 : (n - 1 - ci) * 24);
+            }
+            mixPrevOpen = mixOpen;
+        }
+        if (mixK > 0.004f) {
+            auto A = [&](SDL_Color c) {
+                c.a = (Uint8)(c.a * mixK);
+                return c;
+            };
+            const Uint8 TA = (Uint8)(255 * mixK);
+            // tam ekran: sarki sozleri gibi ayri bir sayfa (arka plan tema renginde, arkadaki arayuze yumusakca karisir)
+            roundPoly(ren, 0, 0, W, H, 0, A(thTop), A(thBot));
+            glow(ren, 1000, 60, 420, lerpc(gcol, WHITE, 0.15f), (Uint8)(55 * mixK));
+            glow(ren, 160, 700, 480, gcol, (Uint8)(60 * mixK));
+
+            // baslik: soldan kayarak girer
+            const float hk = clamp01((mixK - 0.05f) / 0.95f);
+            const float hx = -(1.f - hk) * (1.f - hk) * 46.f;
+            drawText(ren, fSongs[0],
+                     L("Uygulama sesleri", "App volumes", "App-Lautstärke", "Volumes das apps", "Volumes dos apps"),
+                     WHITE, 56 + hx, 44, 0, true, TA);
+            drawText(ren, fTiny,
+                     L("Kaydirarak sesi ayarla  -  susturmak icin logoya dokun", "Drag to set the volume  -  tap the logo to mute",
+                       "Ziehen zum Einstellen  -  Logo antippen zum Stummschalten", "Arraste para ajustar  -  toque no logótipo para silenciar",
+                       "Arraste para ajustar  -  toque no logo para silenciar"),
+                     {150, 157, 180, 255}, 56 + hx * 1.4f, 80, 0, true, (Uint8)(TA * 0.9f));
+            // kapat dugmesi (sag ust): cam gorunumlu hap, hafif tasarak buyuyerek belirir
+            {
+                const float ck = clamp01((mixK - 0.2f) / 0.8f);
+                const float sc = 0.55f + 0.45f * easeOutBack(ck, 1.6f);
+                SDL_Color k1 = TH.t1, k2 = TH.t2;
+                k1.a = 225;
+                k2.a = 225;
+                const float cw = MIX_CLOSE.w * sc, ch = MIX_CLOSE.h * sc;
+                const float cx0 = MIX_CLOSE.x + MIX_CLOSE.w / 2.f, cy0 = MIX_CLOSE.y + MIX_CLOSE.h / 2.f;
+                const Uint8 ca = (Uint8)(255 * ck);
+                auto Ac = [&](SDL_Color c) {
+                    c.a = (Uint8)(c.a * ck);
+                    return c;
+                };
+                roundPoly(ren, cx0 - cw / 2, cy0 - ch / 2, cw, ch, ch / 2, Ac(k1), Ac(k2));
+                fillRoundRect(ren, cx0 - cw / 2 + 24 * sc, cy0 - ch / 2 + 2, cw - 48 * sc, 2, 1, Ac(TH.rim));
+                capsuleLine(ren, cx0 - 10 * sc, cy0 - 10 * sc, cx0 + 10 * sc, cy0 + 10 * sc, 4.5f * sc, {255, 255, 255, ca});
+                capsuleLine(ren, cx0 - 10 * sc, cy0 + 10 * sc, cx0 + 10 * sc, cy0 - 10 * sc, 4.5f * sc, {255, 255, 255, ca});
+            }
+
+            // kartlarin durumunu PC'den gelen listeyle esle (yeni gelen: yukselerek girer; giden: solarak cikar)
+            const int nA = std::min((int)g_apps.size(), MIX_MAX);
+            for (auto &kv : mixCards) kv.second.present = false;
+            for (int r = 0; r < nA; r++) {
+                MixCard &c = mixCards[g_apps[r].name];
+                if (!c.init) {
+                    c.init = true;
+                    c.goAt = now + (mixOpen && mixPrevOpen ? r * 42 : 0);
+                    c.x = (float)mixColX(nA, r);
+                    c.dv = g_apps[r].vol;
+                    c.muteK = g_apps[r].mute ? 1.f : 0.f;
+                }
+                c.present = true;
+                c.app = g_apps[r];
+                c.idx = r;
+                smoothTo(c.x, (float)mixColX(nA, r), 0.22f);  // liste degisince kartlar yumusakca yer degistirir
+            }
+            if (nA == 0 && mixCards.empty())
+                drawText(ren, fArtist,
+                         g_appsAt == 0 ? L("PC'den alınıyor...", "Loading from PC...", "Lade vom PC...", "A carregar do PC...", "Carregando do PC...")
+                                       : L("Ses çalan uygulama yok", "No app is playing sound", "Keine App spielt Ton", "Nenhum app a tocar som", "Nenhum app tocando som"),
+                         {170, 175, 195, 255}, W / 2, H / 2, 1, true, TA);
+
+            const SDL_Color fillC = mixFillT;
+            const SDL_Color dimC = {130, 134, 150, 255};
+            for (auto it = mixCards.begin(); it != mixCards.end();) {
+                MixCard &c = it->second;
+                const AppVol &a = c.app;
+                const bool want = c.present ? (now >= c.goAt ? mixOpen : !mixOpen) : false;
+                if (want) c.k.step(1.f, 15.f, 0.74f);  // giris: hafif tasar (canli his)
+                else c.k.step(0.f, 22.f, 1.f);         // cikis: tasmadan hizla iner
+                if (!want && !c.present && c.k.x < 0.01f) {  // giden uygulama: tamamen solunca silinir
+                    it = mixCards.erase(it);
+                    continue;
+                }
+                ++it;
+                const float ek = clamp01(c.k.x);
+                if (ek <= 0.002f) continue;
+                const float oy = (1.f - c.k.x) * 64.f;  // asagidan yukari; tasma (k>1) kartin biraz yukari cikmasi demektir
+                auto Ae = [&](SDL_Color col) {
+                    col.a = (Uint8)(col.a * ek);
+                    return col;
+                };
+                const Uint8 TAe = (Uint8)(255 * ek);
+                smoothTo(c.dv, a.vol, 0.35f);
+                smoothTo(c.muteK, a.mute ? 1.f : 0.f, 0.22f);
+                const bool dragging = mixDragOn && mixDrag == a.name;
+                smoothTo(c.dragK, dragging ? 1.f : 0.f, 0.3f);
+                float bump = 0.f;  // dokunma geri bildirimi: kisa, yumusak kuculup donme
+                if (c.muteAt && now >= c.muteAt && now - c.muteAt < 260) bump = sinf(3.14159f * (float)(now - c.muteAt) / 260.f);
+                const float mk = c.muteK;
+                const float cx = c.x;
+
+                // kart: golge + yari saydam cam govde
+                const float cardX = cx - MIX_COLW / 2.f, cardY = MIX_CARD_Y + oy;
+                roundPoly(ren, cardX - 2, cardY + 5, MIX_COLW + 4, MIX_CARD_H, 36, Ae({0, 0, 0, 70}), Ae({0, 0, 0, 20}));
+                SDL_Color c1 = TH.t1, c2 = TH.t2;
+                c1.a = 215;
+                c2.a = 225;
+                roundPoly(ren, cardX, cardY, MIX_COLW, MIX_CARD_H, 32, Ae(c1), Ae(c2));
+                fillRoundRect(ren, cardX + 26, cardY + 2, MIX_COLW - 52, 2, 1, Ae(TH.rim));
+
+                // logo: arkada yumusak isik halkasi (susturulunca soner)
+                const float lcy = MIX_LOGO_Y + MIX_LOGO / 2.f + oy;
+                glow(ren, cx, lcy, 74.f, lerpc(fillC, dimC, mk), (Uint8)(70 * ek * (1.f - 0.5f * mk)));
+                aaCircle(ren, cx, lcy, 50.f, Ae({255, 255, 255, 22}));
+                SDL_Texture *itex = nullptr;
+                if (a.iconId) {
+                    auto git = g_ico.find(a.iconId);
+                    if (git != g_ico.end() && git->second.tex) {
+                        itex = git->second.tex;
+                        git->second.used = now;
+                    }
+                }
+                const float lsz = 76.f * (1.f - 0.09f * bump);
+                if (itex) {
+                    SDL_FRect d = {cx - lsz / 2, lcy - lsz / 2, lsz, lsz};
+                    Uint8 g = (Uint8)(255 - 135 * mk);
+                    SDL_SetTextureColorMod(itex, g, g, g);
+                    SDL_SetTextureAlphaMod(itex, (Uint8)((255 - 105 * mk) * ek));
+                    SDL_RenderCopyF(ren, itex, nullptr, &d);
+                    SDL_SetTextureColorMod(itex, 255, 255, 255);
+                    SDL_SetTextureAlphaMod(itex, 255);
+                } else {  // logo yok/henuz gelmedi: uygulama adinin bas harfi
+                    std::string ini = a.name.empty() ? "?" : std::string(1, (char)toupper((unsigned char)a.name[0]));
+                    drawText(ren, fBig, ini, lerpc(WHITE, dimC, mk), cx, lcy, 1, true, TAe);
+                }
+                if (mk > 0.02f) {  // kirmizi capraz: susturulunca buyuyerek cizilir
+                    const float hl = 28.f * (0.55f + 0.45f * easeOutBack(mk, 1.4f));
+                    capsuleLine(ren, cx - hl, lcy - hl, cx + hl, lcy + hl, 9.f, Ae({255, 255, 255, (Uint8)(235 * mk)}));
+                    capsuleLine(ren, cx - hl, lcy - hl, cx + hl, lcy + hl, 5.f, Ae({239, 68, 68, (Uint8)(255 * mk)}));
+                }
+
+                // uygulama adi (.exe olmadan, bas harf buyuk)
+                std::string nm = a.name;
+                if (nm.size() > 4 && nm.compare(nm.size() - 4, 4, ".exe") == 0) nm.resize(nm.size() - 4);
+                if (!nm.empty()) nm[0] = (char)toupper((unsigned char)nm[0]);
+                drawText(ren, fTiny, ellipsize(fTiny, nm, MIX_COLW - 22), lerpc({215, 218, 228, 255}, dimC, mk), cx, MIX_NAME_Y + oy, 1,
+                         true, TAe);
+
+                // dikey kaydirici: genis hap, alttan yukari dolar; tutulurken hafifce genisler
+                const float sw = 58.f + 8.f * c.dragK, th = (float)(MIX_TY1 - MIX_TY0), ty0 = MIX_TY0 + oy, ty1 = MIX_TY1 + oy;
+                fillRoundRect(ren, cx - sw / 2, ty0, sw, th, sw / 2, Ae({0, 0, 0, 90}));
+                fillRoundRect(ren, cx - sw / 2 + 2, ty0 + 2, sw - 4, th - 4, sw / 2 - 2, Ae({255, 255, 255, 24}));
+                const float fh = clamp01(c.dv) * th;
+                if (fh > 2.f) {
+                    SDL_Color f1 = lerpc(lighten(fillC, 0.22f), {120, 124, 140, 255}, mk);
+                    SDL_Color f2 = lerpc(lerpc(fillC, {20, 30, 70, 255}, 0.25f), {82, 86, 100, 255}, mk);
+                    roundPoly(ren, cx - sw / 2, ty1 - fh, sw, fh, sw / 2.f, Ae(f1), Ae(f2));
+                    if (fh > 26.f) fillRoundRect(ren, cx - 14, ty1 - fh + 7, 28, 3, 1, Ae({255, 255, 255, 90}));
+                }
+                // tutamac (tutulurken buyur ve parlar)
+                {
+                    float ky = ty1 - fh - 3.f;
+                    ky = ky < ty0 ? ty0 : ky > ty1 - 6.f ? ty1 - 6.f : ky;
+                    const float hw = sw - 16.f + 6.f * c.dragK, hh = 6.f + 2.f * c.dragK;
+                    if (c.dragK > 0.02f) glow(ren, cx, ky + 3.f, 38.f, fillC, (Uint8)(80 * c.dragK * ek));
+                    fillRoundRect(ren, cx - hw / 2, ky - (hh - 6.f) / 2, hw, hh, hh / 2, Ae({255, 255, 255, 235}));
+                }
+
+                // yuzde (rakam degisirken yumusak: dv'ye gore degil gercek degere gore yazilir)
+                char pct[8];
+                snprintf(pct, sizeof(pct), "%d%%", (int)(a.vol * 100.f + 0.5f));
+                drawText(ren, fArtist, pct, lerpc(WHITE, dimC, mk), cx, MIX_PCT_Y + oy, 1, true, TAe);
+
+                // susturma dugmesi (genis hap): basinca kuculur, susturulunca kirmiziya doner
+                {
+                    const float chW = (MIX_COLW - 28) * (1.f - 0.07f * bump), chH = 46.f * (1.f - 0.07f * bump);
+                    SDL_Color m1 = lerpc({255, 255, 255, 34}, {239, 68, 68, 95}, mk);
+                    SDL_Color m2 = lerpc({255, 255, 255, 18}, {190, 48, 48, 110}, mk);
+                    roundPoly(ren, cx - chW / 2, MIX_SPK_Y + oy - chH / 2, chW, chH, chH / 2, Ae(m1), Ae(m2));
+                    volIcon(ren, cx, MIX_SPK_Y + oy, a.mute ? 0.f : a.vol, Ae(WHITE));
+                }
+            }
+        }
+
         // ---------------- bildirim seridi (PC'den gelen kisa bildirim): ustten kayarak girer, ~5 sn sonra kaybolur
         if (g_note.at && now >= g_note.at && now - g_note.at < 5400) {
             float t = (float)(now - g_note.at);
-            float slide = t < 280 ? easeOut(t / 280.f) : t > 5000 ? 1.f - easeOut((t - 5000.f) / 400.f) : 1.f;
+            // giris: hafif tasarak iner; cikis: hizlanarak yukari kayar
+            float slide = t < 380 ? easeOutBack(t / 380.f, 0.9f) : t > 5000 ? 1.f - easeIn((t - 5000.f) / 380.f) : 1.f;
             const int bw = 660, bh = 100;
-            int bx = (1280 - bw) / 2, by = (int)(-bh - 16 + (bh + 40) * slide);
+            float bx = (float)((1280 - bw) / 2), by = -bh - 16 + (bh + 40) * slide;
             roundPoly(ren, bx - 3, by - 3, bw + 6, bh + 6, 34, {0, 0, 0, (Uint8)(60 * slide)}, {0, 0, 0, (Uint8)(30 * slide)});
             roundPoly(ren, bx, by, bw, bh, 30, {44, 46, 58, 248}, {26, 27, 36, 248});
             fillRoundRect(ren, bx + 28, by + 2, bw - 56, 2, 1, {255, 255, 255, 50});
@@ -2090,6 +2821,59 @@ int main(int, char **) {
                 drawText(ren, fTiny, ellipsize(fTiny, g_note.body, bw - 110), {185, 190, 205, 255}, bx + 72, by + 78, 0, true);
         }
 
+        // ---------------- saat: Switch'in sistem saati, her ekranda (tam ekran sayfalarda da) sag altta gorunur
+        {
+            static Uint64 clkAt = 0;
+            static char clk[8] = "";
+            if (!clkAt || now - clkAt > 1000) {
+                clkAt = now;
+                u64 ts = 0;
+                TimeCalendarTime cal;
+                if (R_SUCCEEDED(timeGetCurrentTime(TimeType_Default, &ts)) &&
+                    R_SUCCEEDED(timeToCalendarTimeWithMyRule(ts, &cal, nullptr)))
+                    snprintf(clk, sizeof(clk), "%02u:%02u", (unsigned)cal.hour, (unsigned)cal.minute);
+            }
+            int clkW = 0, clkH = 0;
+            if (clk[0]) {
+                drawText(ren, fTiny, clk, {205, 210, 225, 255}, W - 18, H - 12, 2, true);
+                TTF_SizeUTF8(fTiny, clk, &clkW, &clkH);
+            }
+            // pil: Switch'in kendi sarj yuzdesi ve sarj durumu (saatin soluna), 5 sn'de bir okunur
+            static Uint64 batAt = 0;
+            static int batPct = -1;
+            static bool batChg = false;
+            if (!batAt || now - batAt > 5000) {
+                batAt = now;
+                u32 pc = 0;
+                PsmChargerType ct = PsmChargerType_Unconnected;
+                if (R_SUCCEEDED(psmGetBatteryChargePercentage(&pc))) batPct = (int)(pc > 100 ? 100 : pc);
+                if (R_SUCCEEDED(psmGetChargerType(&ct))) batChg = ct != PsmChargerType_Unconnected;
+            }
+            if (batPct >= 0) {
+                char bt[16];
+                snprintf(bt, sizeof(bt), "%d%%", batPct);
+                int btW = 0, btH = 0;
+                TTF_SizeUTF8(fTiny, bt, &btW, &btH);
+                const int rx = W - 18 - clkW - (clkW ? 22 : 0);  // saatle arasinda bosluk
+                const bool low = batPct <= 15 && !batChg;
+                const SDL_Color bc = batChg ? SDL_Color{74, 222, 128, 255} : low ? SDL_Color{239, 68, 68, 255}
+                                     : batPct <= 30 ? SDL_Color{245, 158, 11, 255} : SDL_Color{205, 210, 225, 255};
+                drawText(ren, fTiny, bt, bc, rx, H - 12, 2, true);
+                // pil simgesi: govde + uc, ici yuzdeye gore dolar
+                const int bw = 30, bh = 15, bx = rx - btW - 10 - bw - 3, by = H - 12 - bh / 2;
+                fillRoundRect(ren, bx, by, bw, bh, 4, {255, 255, 255, 90});
+                fillRoundRect(ren, bx + bw, by + 4, 3, bh - 8, 1, {255, 255, 255, 90});
+                fillRoundRect(ren, bx + 2, by + 2, bw - 4, bh - 4, 2, {10, 10, 14, 255});
+                int fw = (int)((bw - 4) * batPct / 100.f);
+                if (fw > 0) fillRoundRect(ren, bx + 2, by + 2, fw < 3 ? 3 : fw, bh - 4, 2, bc);
+                if (batChg) {  // simsek (sarj oluyor)
+                    capsuleLine(ren, (float)bx + bw / 2 + 2, (float)by + 2, (float)bx + bw / 2 - 3, (float)by + bh / 2 + 1, 2.4f, {20, 20, 26, 255});
+                    capsuleLine(ren, (float)bx + bw / 2 - 3, (float)by + bh / 2 + 1, (float)bx + bw / 2 + 3, (float)by + bh / 2 - 1, 2.4f, {20, 20, 26, 255});
+                    capsuleLine(ren, (float)bx + bw / 2 + 3, (float)by + bh / 2 - 1, (float)bx + bw / 2 - 2, (float)by + bh - 2, 2.4f, {20, 20, 26, 255});
+                }
+            }
+        }
+
         SDL_RenderPresent(ren);
     }
 
@@ -2098,11 +2882,14 @@ int main(int, char **) {
     for (auto &e : g_ico)
         if (e.second.tex) SDL_DestroyTexture(e.second.tex);
     if (g_corner) SDL_DestroyTexture(g_corner);
+    if (g_walTex) SDL_DestroyTexture(g_walTex);
     if (g_artTex) SDL_DestroyTexture(g_artTex);
     if (g_artPrev) SDL_DestroyTexture(g_artPrev);
     TTF_Quit();
     SDL_DestroyRenderer(ren);
     SDL_DestroyWindow(win);
+    psmExit();
+    timeExit();
     SDL_Quit();
     if (g_sock >= 0) close(g_sock);
     plExit();

@@ -25,7 +25,7 @@ INCLUDES    := include
 
 APP_TITLE   := Deckly
 APP_AUTHOR  := 1ronmaker
-APP_VERSION := 1.0.2
+APP_VERSION := 1.0.0
 # ICON      := icon.jpg   (256x256 jpg, opsiyonel)
 
 #---------------------------------------------------------------------------------
@@ -96,6 +96,11 @@ endif
 
 ifeq ($(strip $(NO_ICON)),)
 	export NROFLAGS += --icon=$(APP_ICON)
+endif
+
+# Uygulama adi / yazar / surum (APP_TITLE, APP_AUTHOR, APP_VERSION) NRO'ya gomulur: hbmenu'de gorunur
+ifeq ($(strip $(NO_NACP)),)
+	export NROFLAGS += --nacp=$(CURDIR)/$(TARGET).nacp
 endif
 
 ifneq ($(APP_TITLEID),)

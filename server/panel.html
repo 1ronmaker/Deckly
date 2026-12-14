@@ -8,6 +8,9 @@ html,body{height:100%;margin:0}
 body{font-family:"Segoe UI",system-ui,sans-serif;background:#1c1c1e;color:#e8e8ea;display:flex;flex-direction:column}
 #langsw{position:absolute;right:18px;display:flex;gap:4px}#langsw span{cursor:pointer;font-size:12px;padding:4px 9px;border-radius:8px;color:#8e8e93;letter-spacing:0}
 #langsw span.on{background:#2f4a86;color:#fff}
+.themes{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.themeopt{border-radius:12px;padding:34px 10px 10px;font-size:13px;cursor:pointer;border:2px solid #2a2a36;color:#fff;text-shadow:0 1px 3px #000b;transition:border-color .12s,box-shadow .12s}
+.themeopt:hover{border-color:#4a4a5a}.themeopt.on{border-color:#5b8cff;box-shadow:0 0 0 2px #5b8cff55}
 .titlebar{position:relative;height:46px;background:#2b2b2d;border-bottom:1px solid #111;display:flex;align-items:center;justify-content:center;
  font-weight:700;letter-spacing:.5px;font-size:15px;flex:none}
 #app{flex:1;display:flex;min-height:0}
@@ -79,7 +82,7 @@ input[type=checkbox]{width:auto}
 .fld{margin-bottom:10px}
 details summary{cursor:pointer;color:#8e8e93;font-size:13px;margin:10px 0}
 </style>
-<div class="titlebar">DECKLY<div id="langsw"><span data-l="tr" onclick="setLang('tr')">TR</span><span data-l="en" onclick="setLang('en')">EN</span><span data-l="de" onclick="setLang('de')">DE</span><span data-l="pt" onclick="setLang('pt')">PT</span><span data-l="br" onclick="setLang('br')">PT-BR</span></div></div>
+<div class="titlebar">DECKLY<div id="langsw"><span data-l="tr" onclick="setLang('tr')">TR</span><span data-l="en" onclick="setLang('en')">EN</span><span data-l="de" onclick="setLang('de')">DE</span><span data-l="pt" onclick="setLang('pt')">PT</span><span data-l="br" onclick="setLang('br')">PT-BR</span><span data-l="fr" onclick="setLang('fr')">FR</span><span data-l="ja" onclick="setLang('ja')">JA</span><span data-l="ar" onclick="setLang('ar')">AR</span></div></div>
 <div id="app">
  <main>
   <h1>Deckly</h1>
@@ -107,11 +110,20 @@ details summary{cursor:pointer;color:#8e8e93;font-size:13px;margin:10px 0}
     <div class="two"><input id="nadd" placeholder="Uygulama adı yaz (örn: discord)" onkeydown="if(event.key==='Enter')addNotifyApp()">
      <button class="btn sm" onclick="addNotifyApp()">Ekle</button></div>
     <div class="foot"><button class="btn sm" onclick="notifyTest()">Deneme bildirimi gönder</button></div></div>
+   <div class="card"><h3>Tema</h3>
+    <div class="note" style="margin:0 0 12px">Switch ekranının renkleri ve hareketli arka plan efekti. Duvar kağıdından bağımsızdır.</div>
+    <div class="themes" id="themes"></div></div>
+   <div class="card"><h3>Duvar kağıdı</h3>
+    <div class="note" style="margin:0 0 12px">Switch ekranının arka planı. Resim ortadan kırpılarak 480×270 olarak gönderilir.</div>
+    <div id="wprev" style="width:100%;aspect-ratio:16/9;border-radius:10px;background:#0b0b10 center/cover no-repeat;border:1px solid #2a2a36;margin-bottom:10px"></div>
+    <div class="two"><button class="btn sm" onclick="document.getElementById('wfile').click()">Resim seç ve yükle</button><button class="btn sm" onclick="clearWallpaper()">Kaldır</button></div>
+    <div class="stat" id="wst"></div></div>
   </div>
  </main>
  <aside id="panel"></aside>
 </div>
 <input type="file" id="file" accept="image/*" hidden>
+<input type="file" id="wfile" accept="image/*" hidden onchange="uploadWallpaper(this)">
 <script>
 const H={'X-SD':'1','Content-Type':'application/json'};
 const T={hotkey:'Klavye kısayolu',app:'Uygulama aç',url:'Web adresi aç',run:'Komut çalıştır',write:'Metin yaz',action:'Yerleşik eylem',
@@ -131,20 +143,58 @@ const cur=()=>cp<0?data:pages[cp].macros;
 const maxN=()=>9;
 const E=(h)=>{const d=document.createElement('div');d.innerHTML=h;return d.firstElementChild};
 
+// Tema: renk paleti + hareketli arka plan efekti (Switch cizer); secim sunucuya kaydedilir
+const THEME_LIST=[[0,'Varsayılan','linear-gradient(160deg,#2c2c3c,#0a0a0e)'],
+ [1,'Neon Sahil','linear-gradient(180deg,#1e0842 0%,#96226a 55%,#ff8c46 100%)'],
+ [2,'Aurora (Kuzey ışıkları)','linear-gradient(160deg,#040a1c 0%,#1ec8a0 55%,#7a5cff 100%)'],
+ [3,'Yılbaşı','linear-gradient(160deg,#060e2e 0%,#2a4a9a 60%,#c83246 100%)']];
+function drawThemes(){
+ const box=document.getElementById('themes');if(!box)return;
+ const cur=Number(cfg.theme)||0;
+ box.innerHTML=THEME_LIST.map(([id,name,g])=>`<div class="themeopt ${id===cur?'on':''}" data-id="${id}" style="background:${g}">${name}</div>`).join('');
+ box.querySelectorAll('.themeopt').forEach(d=>d.onclick=()=>{cfg.theme=Number(d.dataset.id);drawThemes();queueSave()});
+}
+// Duvar kagidi: resim panelden yuklenir, sunucu 480x270'e kirpar ve Switch'e gonderir
+function showWallpaper(has){
+ document.getElementById('wprev').style.backgroundImage=has?`url(/wallpaper.png?t=${Date.now()})`:'none';
+}
+function wstat(t){const s=document.getElementById('wst');s.textContent=t;setTimeout(()=>{if(s.textContent===t)s.textContent=''},3500)}
+function uploadWallpaper(inp){
+ const f=inp.files&&inp.files[0];inp.value='';
+ if(!f)return;
+ if(f.size>8*1024*1024){wstat("Resim 8 MB'den büyük olamaz.");return}
+ const r=new FileReader();
+ r.onload=async()=>{
+  try{
+   const res=await fetch('/api/wallpaper',{method:'POST',headers:H,body:JSON.stringify({data:r.result})});
+   if(!res.ok)throw new Error('http '+res.status);
+   showWallpaper(true);wstat('Kaydedildi. Switch birkaç saniye içinde güncellenir.');
+  }catch(e){wstat('Resim kaydedilemedi.')}
+ };
+ r.readAsDataURL(f);
+}
+async function clearWallpaper(){
+ try{await fetch('/api/wallpaper/clear',{method:'POST',headers:H,body:'{}'});showWallpaper(false);wstat('Kaldırıldı.')}
+ catch(e){wstat('Resim kaydedilemedi.')}
+}
 async function load(){
  const j=await (await fetch('/api/macros')).json();
  data=j.macros;pages=j.pages||[];mono=j.mono===true;cfg=j.settings||cfg;
  document.getElementById('mono').checked=mono;
  try{apps=await (await fetch('/api/apps')).json()}catch(e){}
- try{const pj=await (await fetch('/api/presets')).json();presets=pj.presets;actions=pj.actions;actionsMap={en:pj.actions_en,de:pj.actions_de,pt:pj.actions_pt,br:pj.actions_br}}catch(e){}
+ try{const pj=await (await fetch('/api/presets')).json();presets=pj.presets;actions=pj.actions;actionsMap={en:pj.actions_en,de:pj.actions_de,pt:pj.actions_pt,br:pj.actions_br,fr:pj.actions_fr,ja:pj.actions_ja,ar:pj.actions_ar}}catch(e){}
  if(!cfg.lang){   // ilk acilis: tarayici diline gore sec (yoksa Ingilizce)
   const n=(navigator.language||'en').toLowerCase();
-  cfg.lang=n.startsWith('tr')?'tr':n.startsWith('de')?'de':n==='pt-br'||n.startsWith('pt-br')?'br':n.startsWith('pt')?'pt':'en';
+  cfg.lang=n.startsWith('tr')?'tr':n.startsWith('de')?'de':n==='pt-br'||n.startsWith('pt-br')?'br':n.startsWith('pt')?'pt':n.startsWith('fr')?'fr':n.startsWith('ja')?'ja':n.startsWith('ar')?'ar':'en';
   queueSave();
  }
- lang=['tr','en','de','pt','br'].includes(cfg.lang)?cfg.lang:'en';
+ lang=['tr','en','de','pt','br','fr','ja','ar'].includes(cfg.lang)?cfg.lang:'en';
  try{audioApps=await (await fetch('/api/audioapps')).json()}catch(e){}
  try{nsrc=await (await fetch('/api/notify/sources')).json()}catch(e){}
+ try{const wr=await fetch('/api/wallpaper');if(!wr.ok)throw new Error('http '+wr.status);showWallpaper((await wr.json()).has);
+  const ws=document.getElementById('wst');if(ws.dataset.err){ws.textContent='';delete ws.dataset.err}}
+ catch(e){const ws=document.getElementById('wst');ws.textContent='Duvar kağıdı durumu alınamadı: sunucu güncel değil. PC sunucusunu yeniden başlatın.';ws.dataset.err='1'}
+ drawThemes();
  draw();drawSettings();refreshObs(true);
 }
 function draw(){drawTabs();drawGrid();drawPanel();drawPresets()}
@@ -395,6 +445,11 @@ function addNotifyApp(){const i=document.getElementById('nadd'),v=i.value.trim()
 async function notifyTest(){await save();fetch('/api/notify/test',{method:'POST',headers:H})}
 // ---------------------------------------------------------------- dil (TR / EN)
 const EN={
+'Tema':'Theme','Switch ekranının renkleri ve hareketli arka plan efekti. Duvar kağıdından bağımsızdır.':'Colors and animated background effect of the Switch screen. Independent from the wallpaper.','Varsayılan':'Default','Neon Sahil':'Neon Coast','Aurora (Kuzey ışıkları)':'Aurora (Northern lights)','Yılbaşı':'New Year','Duvar kağıdı':'Wallpaper','Switch ekranının arka planı. Resim ortadan kırpılarak 480×270 olarak gönderilir.':'Background of the Switch screen. The picture is center-cropped and sent at 480×270.',
+'Resim seç ve yükle':'Choose and upload picture','Kaldır':'Remove','Kaldırıldı.':'Removed.',
+'Resim 8 MB\'den büyük olamaz.':'The picture cannot be larger than 8 MB.',
+'Kaydedildi. Switch birkaç saniye içinde güncellenir.':'Saved. The Switch updates within a few seconds.',
+'Resim kaydedilemedi.':'The picture could not be saved.',
 'Switch ekranının önizlemesi. Tuşu seçip sağdan ayarlayın, sürükleyerek yerini değiştirin. Birden fazla sayfa için "+ Sayfa" ekleyin: Switch\'te ekranı sağa/sola kaydırınca sayfa değişir (sıra aşağıdaki sekmelerdeki gibidir).':'Preview of the Switch screen. Select a key and set it up on the right; drag keys to reorder. Add "+ Page" for more pages: swiping left/right on the Switch changes the page (same order as the tabs below).',
 '+ Tuş ekle':'+ Add key','Siyah-beyaz simgeler':'Black & white icons','Kaydedildi ✓':'Saved ✓',
 'Hazır kısayollar (tıklayınca bu sayfaya tuş olarak eklenir)':'Ready-made shortcuts (click to add as a key on this page)',
@@ -432,6 +487,11 @@ const EN={
 'uzun ⏎':'long ⏎'
 };
 const DE={
+'Tema':'Design','Switch ekranının renkleri ve hareketli arka plan efekti. Duvar kağıdından bağımsızdır.':'Farben und animierter Hintergrundeffekt des Switch-Bildschirms. Unabhängig vom Hintergrundbild.','Varsayılan':'Standard','Neon Sahil':'Neonküste','Aurora (Kuzey ışıkları)':'Aurora (Nordlichter)','Yılbaşı':'Neujahr','Duvar kağıdı':'Hintergrundbild','Switch ekranının arka planı. Resim ortadan kırpılarak 480×270 olarak gönderilir.':'Hintergrund des Switch-Bildschirms. Das Bild wird mittig beschnitten und mit 480×270 gesendet.',
+'Resim seç ve yükle':'Bild wählen und hochladen','Kaldır':'Entfernen','Kaldırıldı.':'Entfernt.',
+'Resim 8 MB\'den büyük olamaz.':'Das Bild darf nicht größer als 8 MB sein.',
+'Kaydedildi. Switch birkaç saniye içinde güncellenir.':'Gespeichert. Der Switch aktualisiert sich in wenigen Sekunden.',
+'Resim kaydedilemedi.':'Das Bild konnte nicht gespeichert werden.',
 'Switch ekranının önizlemesi. Tuşu seçip sağdan ayarlayın, sürükleyerek yerini değiştirin. Birden fazla sayfa için "+ Sayfa" ekleyin: Switch\'te ekranı sağa/sola kaydırınca sayfa değişir (sıra aşağıdaki sekmelerdeki gibidir).':'Vorschau des Switch-Bildschirms. Taste auswählen und rechts einstellen; Tasten per Ziehen neu anordnen. Für mehr Seiten „+ Seite“ hinzufügen: Wischen auf der Switch wechselt die Seite (gleiche Reihenfolge wie die Reiter unten).',
 '+ Tuş ekle':'+ Taste hinzufügen','Siyah-beyaz simgeler':'Schwarz-weiße Symbole','Kaydedildi ✓':'Gespeichert ✓',
 'Hazır kısayollar (tıklayınca bu sayfaya tuş olarak eklenir)':'Fertige Kurzbefehle (Klick fügt sie als Taste auf dieser Seite hinzu)',
@@ -471,6 +531,11 @@ const DE={
 const RXDE=[[/^(\d+) \/ 9 tuş$/,'$1 / 9 Tasten'],[/^Tuş (\d+)$/,'Taste $1'],[/^(.+) · Tuş (\d+)$/,'$1 · Taste $2'],[/^Seçili: (.+)$/,'Ausgewählt: $1'],
  [/^Sayfa (\d+)$/,'Seite $1'],[/^· (\d+) sahne, (\d+) giriş$/,'· $1 Szenen, $2 Eingänge']];
 const PT={
+'Tema':'Tema','Switch ekranının renkleri ve hareketli arka plan efekti. Duvar kağıdından bağımsızdır.':'Cores e efeito de fundo animado do ecrã da Switch. Independente do papel de parede.','Varsayılan':'Predefinido','Neon Sahil':'Costa Néon','Aurora (Kuzey ışıkları)':'Aurora (Luzes do Norte)','Yılbaşı':'Ano Novo','Duvar kağıdı':'Papel de parede','Switch ekranının arka planı. Resim ortadan kırpılarak 480×270 olarak gönderilir.':'Fundo da tela do Switch. A imagem é recortada no centro e enviada em 480×270.',
+'Resim seç ve yükle':'Escolher e enviar imagem','Kaldır':'Remover','Kaldırıldı.':'Removido.',
+'Resim 8 MB\'den büyük olamaz.':'A imagem não pode ter mais de 8 MB.',
+'Kaydedildi. Switch birkaç saniye içinde güncellenir.':'Guardado. O Switch atualiza em poucos segundos.',
+'Resim kaydedilemedi.':'Não foi possível guardar a imagem.',
 'Switch ekranının önizlemesi. Tuşu seçip sağdan ayarlayın, sürükleyerek yerini değiştirin. Birden fazla sayfa için "+ Sayfa" ekleyin: Switch\'te ekranı sağa/sola kaydırınca sayfa değişir (sıra aşağıdaki sekmelerdeki gibidir).':'Pré-visualização do ecrã da Switch. Selecione uma tecla e configure-a à direita; arraste as teclas para as reordenar. Para mais páginas, adicione "+ Página": deslizar para a esquerda/direita na Switch muda de página (na mesma ordem dos separadores abaixo).',
 '+ Tuş ekle':'+ Adicionar tecla','Siyah-beyaz simgeler':'Ícones a preto e branco','Kaydedildi ✓':'Guardado ✓',
 'Hazır kısayollar (tıklayınca bu sayfaya tuş olarak eklenir)':'Atalhos prontos (clique para adicionar como tecla nesta página)',
@@ -519,7 +584,142 @@ const BR={};for(const k in PT){let v=PT[k];for(const [a,b] of BRSUB)v=v.replace(
 const RXBR=RXPT.map(([re,rep])=>[re,rep]);
 const RX=[[/^(\d+) \/ 9 tuş$/,'$1 / 9 keys'],[/^Tuş (\d+)$/,'Key $1'],[/^(.+) · Tuş (\d+)$/,'$1 · Key $2'],[/^Seçili: (.+)$/,'Selected: $1'],
  [/^Bağlı · (\d+) sahne, (\d+) giriş$/,'Connected · $1 scenes, $2 inputs'],[/^Sayfa (\d+)$/,'Page $1'],[/^· (\d+) sahne, (\d+) giriş$/,'· $1 scenes, $2 inputs'],[/^(\s*—\s*)(OBS kapali.*)$/,null]];
-const DICT={en:EN,de:DE,pt:PT,br:BR},RXS={en:RX,de:RXDE,pt:RXPT,br:RXBR};
+const FR={
+'Tema':'Thème','Switch ekranının renkleri ve hareketli arka plan efekti. Duvar kağıdından bağımsızdır.':'Couleurs et effet de fond animé de l’écran de la Switch. Indépendant du fond d’écran.','Varsayılan':'Par défaut','Neon Sahil':'Côte néon','Aurora (Kuzey ışıkları)':'Aurore (aurore boréale)','Yılbaşı':'Nouvel An','Duvar kağıdı':'Fond d\'écran',
+'Switch ekranının arka planı. Resim ortadan kırpılarak 480×270 olarak gönderilir.':"Arrière-plan de l'écran de la Switch. L'image est recadrée au centre et envoyée en 480×270.",
+'Resim seç ve yükle':'Choisir et envoyer une image','Kaldır':'Retirer','Kaldırıldı.':'Retiré.',
+"Resim 8 MB'den büyük olamaz.":"L'image ne peut pas dépasser 8 Mo.",
+'Kaydedildi. Switch birkaç saniye içinde güncellenir.':'Enregistré. La Switch se met à jour en quelques secondes.',
+'Resim kaydedilemedi.':"L'image n'a pas pu être enregistrée.",
+'Switch ekranının önizlemesi. Tuşu seçip sağdan ayarlayın, sürükleyerek yerini değiştirin. Birden fazla sayfa için "+ Sayfa" ekleyin: Switch\'te ekranı sağa/sola kaydırınca sayfa değişir (sıra aşağıdaki sekmelerdeki gibidir).':"Aperçu de l'écran de la Switch. Sélectionnez une touche et réglez-la à droite ; faites-la glisser pour changer sa place. Pour plusieurs pages, ajoutez « + Page » : glisser l'écran à gauche ou à droite sur la Switch change de page (même ordre que les onglets ci-dessous).",
+'+ Tuş ekle':'+ Ajouter une touche','Siyah-beyaz simgeler':'Icônes noir et blanc','Kaydedildi ✓':'Enregistré ✓',
+'Hazır kısayollar (tıklayınca bu sayfaya tuş olarak eklenir)':'Raccourcis prêts (cliquez pour ajouter une touche sur cette page)',
+'OBS bağlantısı':'Connexion à OBS',
+'OBS\'te: Araçlar > WebSocket Sunucu Ayarları > "WebSocket sunucusunu etkinleştir". Şifre koyduysanız aşağıya yazın.':'Dans OBS : Outils > Paramètres du serveur WebSocket > « Activer le serveur WebSocket ». Saisissez le mot de passe ci-dessous si vous en avez défini un.',
+'Bağlantıyı dene':'Tester la connexion','Bağlı':'Connecté','Bildirimler':'Notifications',
+"Bilgisayar bildirimlerini Switch'te kısa göster":"Afficher brièvement les notifications de l'ordinateur sur la Switch",
+'Gösterilecek uygulamalar (boşsa hepsi)':'Applis à afficher (vide = toutes)','Son bildirim gelen uygulamalar':'Applis ayant récemment envoyé une notification',
+'Ekle':'Ajouter','Deneme bildirimi gönder':'Envoyer une notification de test','Hepsi gösterilir':'Toutes sont affichées','Henüz bildirim görülmedi':'Aucune notification pour le moment',
+'Ana sayfa':'Page principale','+ Sayfa':'+ Page','Sayfayı sil':'Supprimer la page','Bu sayfa ve içindeki tuşlar silinsin mi?':'Supprimer cette page et ses touches ?',
+'Klavye kısayolu':'Raccourci clavier','Uygulama aç':'Ouvrir une appli','Web adresi aç':'Ouvrir une adresse web','Komut çalıştır':'Exécuter une commande','Metin yaz':'Saisir du texte',
+'Yerleşik eylem':'Action intégrée','Uygulama sesi':"Volume d'une appli",'Eylem dizisi (sırayla)':"Séquence d'actions (dans l'ordre)",'Sistem göstergesi':'Indicateur système',
+'İşlemci (CPU) yükü':'Charge du processeur (CPU)','Bellek (RAM) kullanımı':'Utilisation de la mémoire (RAM)','Ekran kartı (GPU) yükü ve sıcaklığı':'Charge et température de la carte graphique (GPU)',
+'Ağ hızı (indirme / yükleme)':'Débit réseau (réception / envoi)','Pil durumu':'État de la batterie',
+'Kaydı başlat / durdur':"Démarrer / arrêter l'enregistrement",'Yayını başlat / durdur':'Démarrer / arrêter le direct',"Kaydı duraklat / sürdür":"Mettre en pause / reprendre l'enregistrement",
+'Tekrar tamponunu kaydet':'Enregistrer la mémoire tampon','Sahneye geç':'Passer à la scène','Mikrofon/giriş sustur / aç':"Couper / rétablir le micro ou l'entrée",
+'Sustur / sesi aç':'Couper / rétablir le son','Sesi artır (%10)':'Augmenter le volume (10 %)','Sesi azalt (%10)':'Baisser le volume (10 %)',
+'Ayarlamak için soldaki bir tuşu seçin.':'Sélectionnez une touche à gauche pour la régler.',
+'Ayarlamak için soldaki bir tuşu seçin ya da "+ Tuş ekle" ile bu sayfaya tuş ekleyin.':'Sélectionnez une touche à gauche, ou utilisez « + Ajouter une touche » pour en ajouter une à cette page.',
+'Simge':'Icône','Simge ekle':'Ajouter une icône','Simge yükle':'Charger une icône','Simgeyi kaldır':"Retirer l'icône",
+'Simge yüklemezseniz bu tür için otomatik bir simge kullanılır.':"Si vous ne chargez pas d'icône, une icône automatique est utilisée pour ce type.",
+'Tuş adı (örn: Mikrofon)':'Nom de la touche (ex. : Micro)','Tuşta göster':'Afficher sur la touche','Etiket (simgenin altında küçük yazı)':"Libellé (petit texte sous l'icône)",
+'İşlev':'Fonction','Yok':'Aucune','Uzun basma (tuşa 0,6 sn basılı tutunca)':'Appui long (maintenir la touche 0,6 s)','Renk':'Couleur',
+'Simge yokken ve vurgularda kullanılır':'Utilisée sans icône et pour les mises en évidence','Dene':'Tester','Tuşu sil':'Supprimer la touche',
+'örn: ctrl+shift+m':'ex. : ctrl+shift+m','Yazılacak metin':'Texte à saisir','Komut (örn: notepad.exe)':'Commande (ex. : notepad.exe)','Seçin...':'Choisir...',
+'Uygulama ara...':'Rechercher une appli...','Bulunamadı':'Introuvable','Uygulama (örn: discord.exe)':'Appli (ex. : discord.exe)',
+'Uygulama ses çıkarıyorsa listede görünür (sesi açık olan uygulamalar).':"Une appli apparaît dans la liste tant qu'elle émet du son.",
+'OBS bağlı':'OBS connecté','OBS bağlı değil':'OBS non connecté','Yenile (sahneleri getir)':'Actualiser (charger les scènes)',
+'Sahne seçin...':'Choisir une scène...','Giriş seçin...':"Choisir une entrée...",'Sahne adı':'Nom de la scène','Giriş adı (örn: Mikrofon/Aux)':"Nom de l'entrée (ex. : Micro/Aux)",
+'Sonra bekle (ms):':'Puis attendre (ms) :','+ Adım ekle':'+ Ajouter une étape',
+'Mikrofonu aç/kapat':"Couper / rétablir le micro","Bilgisayar sesini aç/kapat":"Couper / rétablir le son de l'ordinateur",
+'Adres (127.0.0.1)':'Adresse (127.0.0.1)','Port (4455)':'Port (4455)','Şifre (yoksa boş bırakın)':'Mot de passe (vide si aucun)',
+'Uygulama adı yaz (örn: discord)':"Saisissez le nom d'une appli (ex. : discord)",'Deneniyor…':'Essai en cours…','Bağlı değil':'Non connecté',
+'OBS kapali ya da WebSocket sunucusu acik degil (OBS > Araclar > WebSocket Sunucu Ayarlari)':'OBS est fermé ou son serveur WebSocket est désactivé (OBS > Outils > Paramètres du serveur WebSocket)',
+'uzun ⏎':'long ⏎'
+};
+const RXFR=[[/^(\d+) \/ 9 tuş$/,'$1 / 9 touches'],[/^Tuş (\d+)$/,'Touche $1'],[/^(.+) · Tuş (\d+)$/,'$1 · Touche $2'],[/^Seçili: (.+)$/,'Sélectionné : $1'],
+ [/^Bağlı · (\d+) sahne, (\d+) giriş$/,'Connecté · $1 scènes, $2 entrées'],[/^Sayfa (\d+)$/,'Page $1'],[/^· (\d+) sahne, (\d+) giriş$/,'· $1 scènes, $2 entrées']];
+const JA={
+'Tema':'テーマ','Switch ekranının renkleri ve hareketli arka plan efekti. Duvar kağıdından bağımsızdır.':'Switch画面の色と動く背景エフェクトです。壁紙とは別に使えます。','Varsayılan':'標準','Neon Sahil':'ネオンコースト','Aurora (Kuzey ışıkları)':'オーロラ（北極光）','Yılbaşı':'新年','Duvar kağıdı':'壁紙',
+'Switch ekranının arka planı. Resim ortadan kırpılarak 480×270 olarak gönderilir.':'Switchの画面の背景です。画像は中央で切り抜かれ、480×270で送信されます。',
+'Resim seç ve yükle':'画像を選んで読み込む','Kaldır':'削除','Kaldırıldı.':'削除しました。',
+"Resim 8 MB'den büyük olamaz.":'画像は8 MBを超えることはできません。',
+'Kaydedildi. Switch birkaç saniye içinde güncellenir.':'保存しました。Switchは数秒以内に更新されます。',
+'Resim kaydedilemedi.':'画像を保存できませんでした。',
+'Switch ekranının önizlemesi. Tuşu seçip sağdan ayarlayın, sürükleyerek yerini değiştirin. Birden fazla sayfa için "+ Sayfa" ekleyin: Switch\'te ekranı sağa/sola kaydırınca sayfa değişir (sıra aşağıdaki sekmelerdeki gibidir).':'Switchの画面のプレビューです。キーを選んで右側で設定し、ドラッグで位置を変えられます。ページを増やすには「+ ページ」を追加します。Switchで画面を左右にスワイプするとページが切り替わります（順序は下のタブと同じです）。',
+'+ Tuş ekle':'+ キーを追加','Siyah-beyaz simgeler':'白黒のアイコン','Kaydedildi ✓':'保存しました ✓',
+'Hazır kısayollar (tıklayınca bu sayfaya tuş olarak eklenir)':'定型ショートカット（クリックするとこのページにキーとして追加）',
+'OBS bağlantısı':'OBS接続',
+'OBS\'te: Araçlar > WebSocket Sunucu Ayarları > "WebSocket sunucusunu etkinleştir". Şifre koyduysanız aşağıya yazın.':'OBSで: ツール > WebSocketサーバー設定 > 「WebSocketサーバーを有効にする」。パスワードを設定している場合は下に入力してください。',
+'Bağlantıyı dene':'接続をテスト','Bağlı':'接続済み','Bildirimler':'通知',
+"Bilgisayar bildirimlerini Switch'te kısa göster":'PCの通知をSwitchに短く表示',
+'Gösterilecek uygulamalar (boşsa hepsi)':'表示するアプリ（空なら全部）','Son bildirim gelen uygulamalar':'最近通知があったアプリ',
+'Ekle':'追加','Deneme bildirimi gönder':'テスト通知を送信','Hepsi gösterilir':'すべて表示されます','Henüz bildirim görülmedi':'まだ通知はありません',
+'Ana sayfa':'ホーム','+ Sayfa':'+ ページ','Sayfayı sil':'ページを削除','Bu sayfa ve içindeki tuşlar silinsin mi?':'このページとそのキーを削除しますか？',
+'Klavye kısayolu':'キーボードショートカット','Uygulama aç':'アプリを開く','Web adresi aç':'Webアドレスを開く','Komut çalıştır':'コマンドを実行','Metin yaz':'テキストを入力',
+'Yerleşik eylem':'組み込みの操作','Uygulama sesi':'アプリの音量','Eylem dizisi (sırayla)':'操作の順番（順に実行）','Sistem göstergesi':'システム表示',
+'İşlemci (CPU) yükü':'CPU使用率','Bellek (RAM) kullanımı':'メモリ（RAM）使用量','Ekran kartı (GPU) yükü ve sıcaklığı':'GPU使用率と温度',
+'Ağ hızı (indirme / yükleme)':'ネットワーク速度（受信 / 送信）','Pil durumu':'バッテリー状態',
+'Kaydı başlat / durdur':'録画の開始 / 停止','Yayını başlat / durdur':'配信の開始 / 停止','Kaydı duraklat / sürdür':'録画の一時停止 / 再開',
+'Tekrar tamponunu kaydet':'リプレイバッファを保存','Sahneye geç':'シーンに切り替え','Mikrofon/giriş sustur / aç':'マイク/入力のミュート切替',
+'Sustur / sesi aç':'ミュート切替','Sesi artır (%10)':'音量を上げる（10%）','Sesi azalt (%10)':'音量を下げる（10%）',
+'Ayarlamak için soldaki bir tuşu seçin.':'左のキーを選んで設定します。',
+'Ayarlamak için soldaki bir tuşu seçin ya da "+ Tuş ekle" ile bu sayfaya tuş ekleyin.':'左のキーを選ぶか、「+ キーを追加」でこのページにキーを追加します。',
+'Simge':'アイコン','Simge ekle':'アイコンを追加','Simge yükle':'アイコンを読み込む','Simgeyi kaldır':'アイコンを削除',
+'Simge yüklemezseniz bu tür için otomatik bir simge kullanılır.':'アイコンを読み込まない場合は、この種類の自動アイコンを使います。',
+'Tuş adı (örn: Mikrofon)':'キー名（例: マイク）','Tuşta göster':'キーに表示','Etiket (simgenin altında küçük yazı)':'ラベル（アイコンの下の小さな文字）',
+'İşlev':'機能','Yok':'なし','Uzun basma (tuşa 0,6 sn basılı tutunca)':'長押し（キーを0.6秒押す）','Renk':'色',
+'Simge yokken ve vurgularda kullanılır':'アイコンがない場合と強調表示に使われます','Dene':'テスト','Tuşu sil':'キーを削除',
+'örn: ctrl+shift+m':'例: ctrl+shift+m','Yazılacak metin':'入力するテキスト','Komut (örn: notepad.exe)':'コマンド（例: notepad.exe）','Seçin...':'選択...',
+'Uygulama ara...':'アプリを検索...','Bulunamadı':'見つかりません','Uygulama (örn: discord.exe)':'アプリ（例: discord.exe）',
+'Uygulama ses çıkarıyorsa listede görünür (sesi açık olan uygulamalar).':'音を出しているアプリがリストに表示されます。',
+'OBS bağlı':'OBS接続済み','OBS bağlı değil':'OBS未接続','Yenile (sahneleri getir)':'更新（シーンを取得）',
+'Sahne seçin...':'シーンを選択...','Giriş seçin...':'入力を選択...','Sahne adı':'シーン名','Giriş adı (örn: Mikrofon/Aux)':'入力名（例: Mic/Aux）',
+'Sonra bekle (ms):':'その後待つ（ms）:','+ Adım ekle':'+ 手順を追加',
+'Mikrofonu aç/kapat':'マイクのミュート切替','Bilgisayar sesini aç/kapat':'PCのサウンドのミュート切替',
+'Adres (127.0.0.1)':'アドレス（127.0.0.1）','Port (4455)':'ポート（4455）','Şifre (yoksa boş bırakın)':'パスワード（なければ空欄）',
+'Uygulama adı yaz (örn: discord)':'アプリ名を入力（例: discord）','Deneniyor…':'試行中…','Bağlı değil':'未接続',
+'OBS kapali ya da WebSocket sunucusu acik degil (OBS > Araclar > WebSocket Sunucu Ayarlari)':'OBSが閉じているか、WebSocketサーバーが無効です（OBS > ツール > WebSocketサーバー設定）',
+'uzun ⏎':'長押し ⏎'
+};
+const RXJA=[[/^(\d+) \/ 9 tuş$/,'$1 / 9 キー'],[/^Tuş (\d+)$/,'キー $1'],[/^(.+) · Tuş (\d+)$/,'$1 · キー $2'],[/^Seçili: (.+)$/,'選択中: $1'],
+ [/^Bağlı · (\d+) sahne, (\d+) giriş$/,'接続済み · シーン $1、入力 $2'],[/^Sayfa (\d+)$/,'ページ $1'],[/^· (\d+) sahne, (\d+) giriş$/,'· シーン $1、入力 $2']];
+const AR={
+'Tema':'السمة','Switch ekranının renkleri ve hareketli arka plan efekti. Duvar kağıdından bağımsızdır.':'ألوان شاشة Switch وتأثير الخلفية المتحركة. مستقل عن الخلفية.','Varsayılan':'الافتراضي','Neon Sahil':'ساحل النيون','Aurora (Kuzey ışıkları)':'الشفق القطبي','Yılbaşı':'رأس السنة','Duvar kağıdı':'خلفية الشاشة',
+'Switch ekranının arka planı. Resim ortadan kırpılarak 480×270 olarak gönderilir.':'خلفية شاشة Switch. تُقتطع الصورة من المنتصف وتُرسل بحجم 480×270.',
+'Resim seç ve yükle':'اختيار صورة ورفعها','Kaldır':'إزالة','Kaldırıldı.':'تمت الإزالة.',
+"Resim 8 MB'den büyük olamaz.":'لا يمكن أن تتجاوز الصورة 8 ميغابايت.',
+'Kaydedildi. Switch birkaç saniye içinde güncellenir.':'تم الحفظ. يتم تحديث Switch خلال ثوانٍ.',
+'Resim kaydedilemedi.':'تعذّر حفظ الصورة.',
+'Switch ekranının önizlemesi. Tuşu seçip sağdan ayarlayın, sürükleyerek yerini değiştirin. Birden fazla sayfa için "+ Sayfa" ekleyin: Switch\'te ekranı sağa/sola kaydırınca sayfa değişir (sıra aşağıdaki sekmelerdeki gibidir).':'معاينة شاشة Switch. اختر مفتاحًا واضبطه من اليمين، واسحبه لتغيير مكانه. لإضافة صفحات أكثر، أضف "+ صفحة": التمرير يمينًا أو يسارًا على Switch يغيّر الصفحة (بالترتيب نفسه للألسنة أدناه).',
+'+ Tuş ekle':'+ إضافة مفتاح','Siyah-beyaz simgeler':'أيقونات بالأبيض والأسود','Kaydedildi ✓':'تم الحفظ ✓',
+'Hazır kısayollar (tıklayınca bu sayfaya tuş olarak eklenir)':'اختصارات جاهزة (انقر لإضافتها كمفتاح في هذه الصفحة)',
+'OBS bağlantısı':'اتصال OBS',
+'OBS\'te: Araçlar > WebSocket Sunucu Ayarları > "WebSocket sunucusunu etkinleştir". Şifre koyduysanız aşağıya yazın.':'في OBS: الأدوات > إعدادات خادم WebSocket > "تفعيل خادم WebSocket". أدخل كلمة المرور أدناه إن كنت قد عيّنتها.',
+'Bağlantıyı dene':'اختبار الاتصال','Bağlı':'متصل','Bildirimler':'الإشعارات',
+"Bilgisayar bildirimlerini Switch'te kısa göster":'عرض إشعارات الكمبيوتر بإيجاز على Switch',
+'Gösterilecek uygulamalar (boşsa hepsi)':'التطبيقات المعروضة (فارغ = الكل)','Son bildirim gelen uygulamalar':'التطبيقات التي أرسلت إشعارات مؤخرًا',
+'Ekle':'إضافة','Deneme bildirimi gönder':'إرسال إشعار تجريبي','Hepsi gösterilir':'تُعرض الكل','Henüz bildirim görülmedi':'لم تُرصد أي إشعارات بعد',
+'Ana sayfa':'الصفحة الرئيسية','+ Sayfa':'+ صفحة','Sayfayı sil':'حذف الصفحة','Bu sayfa ve içindeki tuşlar silinsin mi?':'هل تريد حذف هذه الصفحة ومفاتيحها؟',
+'Klavye kısayolu':'اختصار لوحة المفاتيح','Uygulama aç':'فتح تطبيق','Web adresi aç':'فتح عنوان ويب','Komut çalıştır':'تشغيل أمر','Metin yaz':'كتابة نص',
+'Yerleşik eylem':'إجراء مدمج','Uygulama sesi':'صوت التطبيق','Eylem dizisi (sırayla)':'سلسلة إجراءات (بالترتيب)','Sistem göstergesi':'مؤشر النظام',
+'İşlemci (CPU) yükü':'حمل المعالج (CPU)','Bellek (RAM) kullanımı':'استخدام الذاكرة (RAM)','Ekran kartı (GPU) yükü ve sıcaklığı':'حمل بطاقة الرسوميات (GPU) وحرارتها',
+'Ağ hızı (indirme / yükleme)':'سرعة الشبكة (تنزيل / رفع)','Pil durumu':'حالة البطارية',
+'Kaydı başlat / durdur':'بدء / إيقاف التسجيل','Yayını başlat / durdur':'بدء / إيقاف البث','Kaydı duraklat / sürdür':'إيقاف التسجيل مؤقتًا / استئنافه',
+'Tekrar tamponunu kaydet':'حفظ مخزن الإعادة','Sahneye geç':'الانتقال إلى المشهد','Mikrofon/giriş sustur / aç':'كتم/إلغاء كتم الميكروفون أو الإدخال',
+'Sustur / sesi aç':'كتم/إلغاء كتم الصوت','Sesi artır (%10)':'رفع الصوت (10%)','Sesi azalt (%10)':'خفض الصوت (10%)',
+'Ayarlamak için soldaki bir tuşu seçin.':'اختر مفتاحًا من اليسار لضبطه.',
+'Ayarlamak için soldaki bir tuşu seçin ya da "+ Tuş ekle" ile bu sayfaya tuş ekleyin.':'اختر مفتاحًا من اليسار، أو استخدم "+ إضافة مفتاح" لإضافة مفتاح إلى هذه الصفحة.',
+'Simge':'أيقونة','Simge ekle':'إضافة أيقونة','Simge yükle':'رفع أيقونة','Simgeyi kaldır':'إزالة الأيقونة',
+'Simge yüklemezseniz bu tür için otomatik bir simge kullanılır.':'إذا لم ترفع أيقونة، تُستخدم أيقونة تلقائية لهذا النوع.',
+'Tuş adı (örn: Mikrofon)':'اسم المفتاح (مثل: ميكروفون)','Tuşta göster':'عرض على المفتاح','Etiket (simgenin altında küçük yazı)':'تسمية (نص صغير أسفل الأيقونة)',
+'İşlev':'الوظيفة','Yok':'لا شيء','Uzun basma (tuşa 0,6 sn basılı tutunca)':'ضغطة مطولة (اضغط المفتاح 0.6 ثانية)','Renk':'اللون',
+'Simge yokken ve vurgularda kullanılır':'يُستخدم بدون أيقونة وللتمييز','Dene':'اختبار','Tuşu sil':'حذف المفتاح',
+'örn: ctrl+shift+m':'مثال: ctrl+shift+m','Yazılacak metin':'النص المراد كتابته','Komut (örn: notepad.exe)':'الأمر (مثل: notepad.exe)','Seçin...':'اختر...',
+'Uygulama ara...':'ابحث عن تطبيق...','Bulunamadı':'غير موجود','Uygulama (örn: discord.exe)':'التطبيق (مثل: discord.exe)',
+'Uygulama ses çıkarıyorsa listede görünür (sesi açık olan uygulamalar).':'يظهر التطبيق في القائمة أثناء إصداره للصوت.',
+'OBS bağlı':'OBS متصل','OBS bağlı değil':'OBS غير متصل','Yenile (sahneleri getir)':'تحديث (جلب المشاهد)',
+'Sahne seçin...':'اختر مشهدًا...','Giriş seçin...':'اختر إدخالًا...','Sahne adı':'اسم المشهد','Giriş adı (örn: Mikrofon/Aux)':'اسم الإدخال (مثل: Mic/Aux)',
+'Sonra bekle (ms):':'ثم الانتظار (ms):','+ Adım ekle':'+ إضافة خطوة',
+'Mikrofonu aç/kapat':'كتم/إلغاء كتم الميكروفون','Bilgisayar sesini aç/kapat':'كتم/إلغاء كتم صوت الكمبيوتر',
+'Adres (127.0.0.1)':'العنوان (127.0.0.1)','Port (4455)':'المنفذ (4455)','Şifre (yoksa boş bırakın)':'كلمة المرور (فارغ إن لم توجد)',
+'Uygulama adı yaz (örn: discord)':'اكتب اسم تطبيق (مثل: discord)','Deneniyor…':'جارٍ المحاولة…','Bağlı değil':'غير متصل',
+'OBS kapali ya da WebSocket sunucusu acik degil (OBS > Araclar > WebSocket Sunucu Ayarlari)':'OBS مغلق أو خادم WebSocket متوقف (OBS > الأدوات > إعدادات خادم WebSocket)',
+'uzun ⏎':'مطوّل ⏎'
+};
+const RXAR=[[/^(\d+) \/ 9 tuş$/,'$1 / 9 مفاتيح'],[/^Tuş (\d+)$/,'مفتاح $1'],[/^(.+) · Tuş (\d+)$/,'$1 · مفتاح $2'],[/^Seçili: (.+)$/,'المحدد: $1'],
+ [/^Bağlı · (\d+) sahne, (\d+) giriş$/,'متصل · $1 مشهد، $2 إدخال'],[/^Sayfa (\d+)$/,'صفحة $1'],[/^· (\d+) sahne, (\d+) giriş$/,'· $1 مشهد، $2 إدخال']];
+const DICT={en:EN,de:DE,pt:PT,br:BR,fr:FR,ja:JA,ar:AR},RXS={en:RX,de:RXDE,pt:RXPT,br:RXBR,fr:RXFR,ja:RXJA,ar:RXAR};
 function trans(s){
  if(lang==='tr')return s;
  const t=s.trim();if(!t)return s;
@@ -553,10 +753,10 @@ let trT=null;
 new MutationObserver(()=>{clearTimeout(trT);trT=setTimeout(()=>{if(lang!=='tr'||document.body.dataset.tr)trWalk(document.body)},0)})
  .observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['placeholder']});
 function setLang(l){
- lang=['en','de','pt','br'].includes(l)?l:'tr';cfg.lang=lang;document.body.dataset.tr='1';document.documentElement.lang=lang;
+ lang=['en','de','pt','br','fr','ja','ar'].includes(l)?l:'tr';cfg.lang=lang;document.body.dataset.tr='1';document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
  document.querySelectorAll('#langsw span').forEach(s=>s.classList.toggle('on',s.dataset.l===lang));
  draw();drawSettings();trWalk(document.body);queueSave();
 }
-load().then(()=>{document.querySelectorAll('#langsw span').forEach(s=>s.classList.toggle('on',s.dataset.l===lang));document.body.dataset.tr='1';document.documentElement.lang=lang;trWalk(document.body)});
+load().then(()=>{document.querySelectorAll('#langsw span').forEach(s=>s.classList.toggle('on',s.dataset.l===lang));document.body.dataset.tr='1';document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';trWalk(document.body)});
 </script>
 </html>

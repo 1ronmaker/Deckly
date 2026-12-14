@@ -1,9 +1,15 @@
 # Deckly
 
 Nintendo Switch'inizin dokunmatik ekranını Windows bilgisayarınız için bir kontrol paneline çevirin.
-![Deckly on the Switch](docs/switch.png)
 
-Switch'teki bir homebrew uygulaması, yerel Wi‑Fi üzerinden bilgisayardaki küçük bir Python sunucusuyla konuşur. Gerçek uygulama simgeli makro tuşları, senkron sözlü Spotify "şu an çalan" kartı, ses çubukları, OBS kontrolü, canlı sistem göstergeleri ve bilgisayar bildirimleri elde edersiniz. Tüm ayarlar Switch'te değil, bilgisayardaki web panelinden yapılır.
+<img width="930" height="536" alt="Deckly on the Switch" src="https://github.com/user-attachments/assets/5b6f18f6-b938-4751-9835-a5b0227c98e0" />
+
+[![Deckly tanıtım videosunu izle](https://img.youtube.com/vi/TOHtBe2B-2U/hqdefault.jpg)](https://www.youtube.com/watch?v=TOHtBe2B-2U)
+
+**[▶ Tanıtım videosunu izle](https://www.youtube.com/watch?v=TOHtBe2B-2U)**
+
+
+Switch'teki bir homebrew uygulaması, yerel Wi‑Fi üzerinden bilgisayardaki küçük bir Python sunucusuyla konuşur. Gerçek uygulama simgeli makro tuşları, senkron sözlü Spotify "şu an çalan" kartı, ses çubukları, OBS kontrolü, canlı sistem göstergeleri, bilgisayar bildirimleri, uygulama bazlı ses mikseri ve hareketli temalar elde edersiniz. Tüm ayarlar Switch'te değil, bilgisayardaki web panelinden yapılır.
 
 > [English](README.md) · **Türkçe**
 
@@ -19,7 +25,7 @@ Switch'teki bir homebrew uygulaması, yerel Wi‑Fi üzerinden bilgisayardaki k�
 - Hazır kısayollar: ekran alıntısı, Game Bar klip/kayıt, görev yöneticisi, masaüstünü göster, kilitle, …
 
 **Spotify**
-- Kapak, şarkı adı, sanatçı, süre çubuğu, oynat/duraklat/önceki/sonraki içeren kart (Windows medya oturumundan okur; Spotify masaüstü uygulamasıyla çalışır).
+- Kapak, şarkı adı, sanatçı, süre çubuğu, oynat/duraklat/önceki/sonraki içeren kart. Şarkı bilgisi ve çalma durumu Windows medya oturumundan gelir (Spotify masaüstü uygulamasıyla çalışır); kapak, şarkı adı ve sanatçıyla internetten aranır (önce Deezer, sonra iTunes).
 - Karta dokununca **zamanla senkron şarkı sözleri** olan tam ekran oynatıcı ([LRCLIB](https://lrclib.net)).
 - Spotify ve bilgisayar ses çubukları (dokunmatik ekranda sürükleyin).
 
@@ -27,7 +33,13 @@ Switch'teki bir homebrew uygulaması, yerel Wi‑Fi üzerinden bilgisayardaki k�
 - **OBS Studio** (WebSocket v5): kayıt/yayın başlat-durdur, duraklat, tekrar kaydet, sahne değiştir, giriş sustur. Tuşlar canlı durumu gösterir.
 - **Sistem göstergeleri**: CPU, RAM, GPU (NVIDIA: yük + sıcaklık), ağ hızı, pil.
 - **Bildirimler**: seçtiğiniz uygulamaların (örn. Discord) Windows bildirimleri Switch ekranının üstünde belirir.
-- **Diller**: English, Türkçe, Deutsch, Português, Português (Brasil) – hem panel hem Switch ekranı için.
+- **Diller**: English, Türkçe, Deutsch, Português, Português (Brasil), Français, 日本語, العربية – panel için. Switch ekranında Arapça İngilizce gösterilir (Switch'in sistem yazı tiplerinde Arapça harfi yok).
+- **Uygulama sesleri sayfası**: PC ses çubuğuna dokununca, ses çalan her uygulama için bir kart içeren tam ekran bir mikser açılır: uygulamanın kendi logosu, dikey kaydırıcı ve susturma düğmesi. Kartlar sırayla kayarak girer. Ses çubuklarının dokunma alanları geniştir.
+- **Temalar**: Varsayılan, Neon Sahil (gün batımı ve neon ızgara), Aurora (kuzey ışıkları) ve Yılbaşı (havai fişek ve kar). Web panelinden seçilir; renkleri ve hareketli arka planı Switch çizer.
+- **Duvar kağıdı**: web panelinden istediğiniz resmi yükleyin; 16:9 olarak kırpılır ve Switch'in arka planı olur. Temalarla birlikte çalışır.
+- **Pil ve saat**: Switch'in pil yüzdesi (şarjda yıldırım simgesiyle) ve sistem saati sağ altta her zaman görünür.
+- **Akıcı animasyonlar**: tam ekran oynatıcı, uygulama mikseri, sayfa geçişleri, temalar ve bildirimlerde kare hızından bağımsız, yay tabanlı geçişler.
+- **Siyah-beyaz simgeler**: web panelindeki tek bir kutuyla tüm tuş simgeleri tek renk olur.
 - **IP girmeden bağlanma**: Switch, bilgisayarı yerel ağda kendisi bulur.
 
 ## Nasıl çalışır
@@ -98,7 +110,7 @@ Ayarlarınız `server/macros.json` dosyasında tutulur (git'e hiç eklenmez).
 | Panel açılmıyor ya da sunucu "adres zaten kullanımda" diyor | Başka bir program 8765 portunu kullanıyor. Deckly klasöründe bir Komut İstemi açıp `set SD_WEB_PORT=8800 && start-server.bat` yazın, sonra `http://localhost:8800` adresini açın. |
 | Switch sürekli "Ağda aranıyor…" gösteriyor | Sunucu çalışıyor mu? Güvenlik duvarında Python'a özel ağlarda izin verin. İki cihaz da aynı ağda mı? `config.txt`'ye `ip=` yazın. |
 | Tuşlar çalışıyor ama Spotify bilgisi yok | Spotify **masaüstü** uygulamasını kullanın ve çalmayı başlatın. |
-| Kapak yer tutucuda kalıyor | Bazı yerel/podcast kayıtlarının Windows medya oturumunda küçük resmi olmaz. |
+| Kapak yer tutucuda kalıyor | Kapak, şarkı adı ve sanatçıyla internetten aranır (önce Deezer, sonra iTunes); PC'nin internete erişmesi gerekir, yerel dosya, podcast ya da yayımlanmamış parçalarda eşleşme çıkmayabilir. |
 | OBS tuşları çalışmıyor | OBS'te WebSocket sunucusunu açın, paneldeki şifre alanını doldurun, "Bağlantıyı dene"ye basın. |
 | Bildirim gelmiyor | Windows bildirimi gerçekten göstermeli (Odak Yardımı/Rahatsız Etmeyin gizler); uygulamayı panelde listeye ekleyin. |
 
