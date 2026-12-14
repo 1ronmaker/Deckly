@@ -121,18 +121,45 @@ static const SDL_Color DEFAULT_AVG = {74, 64, 128, 255};
 static SDL_Color g_avg = DEFAULT_AVG;  // kapagin ortalama rengi (tema)
 
 // ------------------------------------------------------------------ config
+// config.txt'te saklanan degerler (g_ip/g_port otomatik bulunan adresle degisebilir, bunlar degismez)
+static std::string g_cfgIp;
+static int g_cfgPort = 5005;
+
+static void saveConfig() {
+    FILE *f = fopen(CONFIG_PATH, "w");
+    if (!f) return;
+    fprintf(f, "# ip=auto : find the PC on the local network automatically.\n"
+               "# Or set a fixed address, e.g. ip=192.168.1.50\n"
+               "ip=%s\nport=%d\n", g_cfgIp.empty() ? "auto" : g_cfgIp.c_str(), g_cfgPort);
+    fclose(f);
+}
+
+// Sistem klavyesi (sayi tusu takimi): iptal edilirse ya da bos birakilirsa false
+static bool askText(const char *header, const char *initial, const char *guide, int maxLen, bool dotKey,
+                    char *out, size_t outSize) {
+    SwkbdConfig kbd;
+    if (R_FAILED(swkbdCreate(&kbd, 0))) return false;
+    swkbdConfigMakePresetDefault(&kbd);
+    swkbdConfigSetType(&kbd, SwkbdType_NumPad);
+    if (dotKey) swkbdConfigSetLeftOptionalSymbolKey(&kbd, ".");
+    swkbdConfigSetHeaderText(&kbd, header);
+    swkbdConfigSetGuideText(&kbd, guide);
+    swkbdConfigSetInitialText(&kbd, initial);
+    swkbdConfigSetStringLenMax(&kbd, maxLen);
+    out[0] = 0;
+    Result rc = swkbdShow(&kbd, out, outSize);
+    swkbdClose(&kbd);
+    return R_SUCCEEDED(rc) && out[0];
+}
+
 static void loadConfig() {
     mkdir("sdmc:/switch", 0777);
     mkdir(CONFIG_DIR, 0777);
     FILE *f = fopen(CONFIG_PATH, "r");
     if (!f) {
-        f = fopen(CONFIG_PATH, "w");
-        if (f) {
-            fprintf(f, "# ip=auto : find the PC on the local network automatically.\n"
-                       "# Or set a fixed address, e.g. ip=192.168.1.50\n"
-                       "ip=auto\nport=%d\n", g_port);
-            fclose(f);
-        }
+        g_cfgIp.clear();
+        g_cfgPort = g_port;
+        saveConfig();
         return;
     }
     char line[128];
@@ -143,6 +170,8 @@ static void loadConfig() {
         if (sscanf(line, "port=%d", &p) == 1 && p > 0 && p < 65536) g_port = p;
     }
     fclose(f);
+    g_cfgIp = g_ip;
+    g_cfgPort = g_port;
 }
 
 // ------------------------------------------------------------------ ag
@@ -179,6 +208,15 @@ static bool netInit() {
         g_bcastN = 2;
     }
     return true;
+}
+
+// Elle girilen (ya da sifirlanan) adres/port'u soketlere uygula
+static void applyAddr() {
+    g_addr.sin_family = AF_INET;
+    g_addr.sin_port = htons((uint16_t)g_port);
+    g_haveAddr = !g_ip.empty() && inet_pton(AF_INET, g_ip.c_str(), &g_addr.sin_addr) == 1;
+    if (!g_haveAddr) g_ip.clear();
+    for (int i = 0; i < g_bcastN; i++) g_bcast[i].sin_port = htons((uint16_t)g_port);
 }
 
 static void sendText(const char *s) {
@@ -1160,10 +1198,20 @@ int main(int, char **) {
     const SDL_Color WHITE = {255, 255, 255, 255}, GRAY = {176, 176, 188, 255};
     const SDL_Color GREEN = {29, 185, 84, 255};
 
+    // Baglanti yokken cikan pencere: PC adresi/portu girilir ya da uygulamadan cikilir
+    const SDL_Rect OV_CARD = {240, 150, 800, 420}, OV_IP = {280, 300, 480, 80}, OV_PORT = {780, 300, 220, 80},
+                   OV_AUTO = {280, 420, 350, 80}, OV_EXIT = {650, 420, 350, 80};
+    bool quitReq = false;
+    int askReq = 0;  // 1: IP, 2: port (sistem klavyesi dongu icinde guvenli yerde acilir)
+    float ovK = 0.f;
+    Uint64 ovBlock = 0, ovPress[4] = {0, 0, 0, 0}, ovMsgAt = 0;
+    std::string ovMsg;
+    bool ovMsgErr = false;
+
     while (appletMainLoop()) {
         padUpdate(&pad);
         u64 kd = padGetButtonsDown(&pad);
-        if (kd & HidNpadButton_Plus) break;
+        if ((kd & HidNpadButton_Plus) || quitReq) break;
         if ((kd & HidNpadButton_B) && fullOpen) fullOpen = false;  // B: tam ekrandan geri
         if (!fullOpen && g_pageCnt > 1) {  // sol/sag tetik tuslari (L/R): onceki/sonraki sayfa
             if ((kd & HidNpadButton_L) && g_pageIdx > 0) sendText("PAGE|-1");
@@ -1199,6 +1247,13 @@ int main(int, char **) {
         now = SDL_GetTicks64();
         bool connected = g_lastRecv && (g_lastRecv >= now || now - g_lastRecv < 12000);
         g_linked = connected;
+        const bool overlay = !connected && now > 4000;  // acilista PC'nin bulunmasi icin birkac sn beklenir
+        ovK += ((overlay ? 1.f : 0.f) - ovK) * 0.2f;
+        if (!overlay && ovK < 0.01f) ovK = 0.f;
+        if (overlay && ovK > 0.5f) {
+            if (kd & HidNpadButton_A) askReq = 1;
+            if (kd & HidNpadButton_Y) askReq = 2;
+        }
 
         // basma animasyonu zarfi: hizli yumusak bas (90 ms), sonra yavasca birak
         auto env = [&](int id) -> float {
@@ -1246,6 +1301,30 @@ int main(int, char **) {
                 if (!isNew) continue;
                 int x = (int)ts.touches[i].x, y = (int)ts.touches[i].y;
 
+                if (overlay && ovK > 0.5f) {  // baglanti penceresi acikken yalnizca onun dugmeleri calisir
+                    if (now < ovBlock) continue;
+                    if (inRect(x, y, OV_IP)) {
+                        askReq = 1;
+                        ovPress[0] = now;
+                    } else if (inRect(x, y, OV_PORT)) {
+                        askReq = 2;
+                        ovPress[1] = now;
+                    } else if (inRect(x, y, OV_AUTO)) {
+                        ovPress[2] = now;
+                        g_ip.clear();
+                        g_cfgIp.clear();
+                        applyAddr();
+                        saveConfig();
+                        ovMsg = L("Otomatik aramaya donuldu", "Back to automatic search", "Zurück zur automatischen Suche",
+                                  "Procura automática ativada", "Busca automática ativada");
+                        ovMsgErr = false;
+                        ovMsgAt = now;
+                    } else if (inRect(x, y, OV_EXIT)) {
+                        ovPress[3] = now;
+                        quitReq = true;
+                    }
+                    continue;
+                }
                 if (fullOpen) {  // tam ekran "calan sarki" gorunumu: yalnizca kendi dokunma alanlari
                     if (x >= FV_VX0 - 26 && x <= FV_VX1 + 26 && abs(y - FV_VY) <= 34) {
                         dragSp = true;
@@ -1338,6 +1417,53 @@ int main(int, char **) {
             }
         }
         prevFingers = cur;
+
+        if (askReq) {  // sistem klavyesi: IP (1) ya da port (2)
+            int which = askReq;
+            askReq = 0;
+            char out[64] = {0};
+            std::string okMsg;
+            if (which == 1) {
+                if (askText(L("PC IP adresi", "PC IP address", "PC-IP-Adresse", "Endereço IP do PC", "Endereço IP do PC"),
+                            g_cfgIp.c_str(), "192.168.1.50", 15, true, out, sizeof(out))) {
+                    in_addr tmp;
+                    if (inet_pton(AF_INET, out, &tmp) == 1) {
+                        g_ip = g_cfgIp = out;
+                        applyAddr();
+                        saveConfig();
+                        ovMsg = std::string(L("Kaydedildi: ", "Saved: ", "Gespeichert: ", "Guardado: ", "Salvo: ")) + g_ip + ":" +
+                                std::to_string(g_port);
+                        ovMsgErr = false;
+                    } else {
+                        ovMsg = L("Gecersiz IP adresi (ornek: 192.168.1.50)", "Invalid IP address (e.g. 192.168.1.50)",
+                                  "Ungültige IP-Adresse (z. B. 192.168.1.50)", "Endereço IP inválido (ex.: 192.168.1.50)",
+                                  "Endereço IP inválido (ex.: 192.168.1.50)");
+                        ovMsgErr = true;
+                    }
+                    ovMsgAt = SDL_GetTicks64();
+                }
+            } else {
+                char init[8];
+                snprintf(init, sizeof(init), "%d", g_cfgPort);
+                if (askText("Port", init, "5005", 5, false, out, sizeof(out))) {
+                    int p = atoi(out);
+                    if (p > 0 && p < 65536) {
+                        g_port = g_cfgPort = p;
+                        applyAddr();
+                        saveConfig();
+                        ovMsg = std::string(L("Kaydedildi: port ", "Saved: port ", "Gespeichert: Port ", "Guardado: porta ", "Salvo: porta ")) +
+                                std::to_string(p);
+                        ovMsgErr = false;
+                    } else {
+                        ovMsg = L("Gecersiz port (1-65535)", "Invalid port (1-65535)", "Ungültiger Port (1-65535)",
+                                  "Porta inválida (1-65535)", "Porta inválida (1-65535)");
+                        ovMsgErr = true;
+                    }
+                    ovMsgAt = SDL_GetTicks64();
+                }
+            }
+            ovBlock = SDL_GetTicks64() + 600;  // klavyeden donerken kalan dokunus yanlislikla dugmeye basmasin
+        }
 
         if (holdActive) {  // uzun basma + sayfa kaydirma takibi
             bool down = false;
@@ -1887,6 +2013,64 @@ int main(int, char **) {
                 navIcon(ren, FRX, (float)(FNEXT_Y + ay), 1.6f, -1, env(P_NEXT), fk);
                 playButton(ren, FRX, (float)(FPLAY_Y + ay), FPLAY_R, pm, env(P_PLAY), fk);
             }
+        }
+
+        // ---------------- baglanti penceresi (PC bagli degilken): adres/port gir ya da cik
+        if (ovK > 0.01f) {
+            auto A = [&](SDL_Color c) {
+                c.a = (Uint8)(c.a * ovK);
+                return c;
+            };
+            const Uint8 TA = (Uint8)(255 * ovK);
+            auto flash = [&](int i) -> float {
+                Uint64 s = ovPress[i];
+                if (!s || now < s) return 0.f;
+                float t = (float)(now - s);
+                return t < 250.f ? 1.f - t / 250.f : 0.f;
+            };
+            fillRoundRect(ren, 0, 0, W, H, 0, A({6, 7, 14, 205}));
+            const SDL_Rect &c = OV_CARD;
+            roundPoly(ren, c.x - 3, c.y - 3, c.w + 6, c.h + 6, 36, A({0, 0, 0, 70}), A({0, 0, 0, 35}));
+            roundPoly(ren, c.x, c.y, c.w, c.h, 32, A({44, 46, 58, 250}), A({26, 27, 36, 250}));
+            fillRoundRect(ren, c.x + 30, c.y + 2, c.w - 60, 2, 1, A({255, 255, 255, 50}));
+            fillCircle(ren, c.x + 52, c.y + 55, 7, A({220, 70, 70, 255}));
+            drawText(ren, fSongs[0], L("PC bagli degil", "PC not connected", "PC nicht verbunden", "PC não ligado", "PC não conectado"),
+                     WHITE, c.x + 76, c.y + 55, 0, true, TA);
+            drawText(ren, fTiny,
+                     L("Sunucu acik mi? Ayni agda misiniz? Ya da PC adresini asagiya yazin.",
+                       "Is the server running? Same network? Or enter the PC address below.",
+                       "Läuft der Server? Gleiches Netzwerk? Oder PC-Adresse unten eingeben.",
+                       "O servidor está a correr? Mesma rede? Ou escreva o endereço do PC abaixo.",
+                       "O servidor está rodando? Mesma rede? Ou digite o endereço do PC abaixo."),
+                     {170, 175, 195, 255}, c.x + 40, c.y + 100, 0, true, TA);
+
+            drawText(ren, fTiny, L("PC IP adresi", "PC IP address", "PC-IP-Adresse", "Endereço IP do PC", "Endereço IP do PC"),
+                     {150, 165, 200, 255}, OV_IP.x + 6, OV_IP.y - 16, 0, true, TA);
+            drawText(ren, fTiny, "Port", {150, 165, 200, 255}, OV_PORT.x + 6, OV_PORT.y - 16, 0, true, TA);
+            fillRoundRect(ren, OV_IP.x, OV_IP.y, OV_IP.w, OV_IP.h, 22, A({255, 255, 255, (Uint8)(24 + 50 * flash(0))}));
+            fillRoundRect(ren, OV_PORT.x, OV_PORT.y, OV_PORT.w, OV_PORT.h, 22, A({255, 255, 255, (Uint8)(24 + 50 * flash(1))}));
+            drawText(ren, fArtist,
+                     g_cfgIp.empty() ? std::string(L("Otomatik", "Automatic", "Automatisch", "Automático", "Automático")) : g_cfgIp,
+                     WHITE, OV_IP.x + OV_IP.w / 2, OV_IP.y + OV_IP.h / 2, 1, true, TA);
+            drawText(ren, fArtist, std::to_string(g_cfgPort), WHITE, OV_PORT.x + OV_PORT.w / 2, OV_PORT.y + OV_PORT.h / 2, 1, true, TA);
+
+            if (!ovMsg.empty() && now - ovMsgAt < 3500)
+                drawText(ren, fTiny, ovMsg, ovMsgErr ? SDL_Color{255, 120, 120, 255} : SDL_Color{120, 220, 150, 255},
+                         c.x + c.w / 2, OV_IP.y + OV_IP.h + 22, 1, true, TA);
+
+            fillRoundRect(ren, OV_AUTO.x, OV_AUTO.y, OV_AUTO.w, OV_AUTO.h, 26,
+                          A(lerpc({62, 98, 214, 255}, {120, 150, 255, 255}, flash(2))));
+            drawText(ren, fArtist,
+                     L("Otomatik bul", "Search automatically", "Automatisch suchen", "Procurar automaticamente", "Procurar automaticamente"),
+                     WHITE, OV_AUTO.x + OV_AUTO.w / 2, OV_AUTO.y + OV_AUTO.h / 2, 1, true, TA);
+            fillRoundRect(ren, OV_EXIT.x, OV_EXIT.y, OV_EXIT.w, OV_EXIT.h, 26,
+                          A(lerpc({176, 56, 56, 255}, {235, 100, 100, 255}, flash(3))));
+            drawText(ren, fArtist, L("Cikis", "Exit", "Beenden", "Sair", "Sair"), WHITE, OV_EXIT.x + OV_EXIT.w / 2,
+                     OV_EXIT.y + OV_EXIT.h / 2, 1, true, TA);
+
+            drawText(ren, fTiny,
+                     std::string("A: IP     Y: Port     +: ") + L("cikis", "exit", "Beenden", "sair", "sair"),
+                     {130, 135, 155, 255}, c.x + c.w / 2, c.y + c.h - 32, 1, true, TA);
         }
 
         // ---------------- bildirim seridi (PC'den gelen kisa bildirim): ustten kayarak girer, ~5 sn sonra kaybolur
