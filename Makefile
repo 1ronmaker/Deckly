@@ -25,7 +25,7 @@ INCLUDES    := include
 
 APP_TITLE   := Deckly
 APP_AUTHOR  := 1ronmaker
-APP_VERSION := 1.0.0
+APP_VERSION := 1.0.2
 # ICON      := icon.jpg   (256x256 jpg, opsiyonel)
 
 #---------------------------------------------------------------------------------
