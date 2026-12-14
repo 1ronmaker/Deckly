@@ -41,7 +41,7 @@ except Exception as _e:
     print(f"[warning] 'Now playing' is disabled ({_e}). Install the packages: pip install -r requirements.txt")
     HAVE_SMTC = False
 
-UDP_HOST, UDP_PORT = "0.0.0.0", 5005
+UDP_HOST, UDP_PORT = "0.0.0.0", int(os.environ.get("SD_UDP_PORT", "5005"))   # Switch port (set SD_UDP_PORT to change it; same value on the Switch)
 WEB_PORT = int(os.environ.get("SD_WEB_PORT", "8765"))   # settings panel port (set SD_WEB_PORT to change it)
 ALLOWED_IP = os.environ.get("SD_ALLOWED_IP", "")   # ornek: set SD_ALLOWED_IP=192.168.1.50 -> yalnizca bu adresten (Switch) gelen komutlari kabul et
 ART_SIZE = 256           # album kapagi 256x256 RGB (tam ekranda da keskin gorunsun)
