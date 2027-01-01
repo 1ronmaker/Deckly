@@ -30,6 +30,8 @@ their respective owners.
 Used components keep their own licenses:
   - libnx (ISC), devkitPro toolchain
   - SDL2, SDL2_ttf (zlib), zlib (zlib)
+  - Inter and Unbounded typefaces (SIL Open Font License 1.1, see
+    data/LICENSE-Inter and data/LICENSE-Unbounded)
   - Python packages used by the PC server: Pillow (HPND), pyautogui (BSD),
     pycaw (MIT), psutil (BSD), winrt (MIT)
   - Synced lyrics are fetched from LRCLIB (https://lrclib.net); lyrics belong

@@ -1,7 +1,7 @@
 """
 Deckly - PC server (Windows).
 
-  * Runs the commands the Switch sends over UDP (Spotify control + macros)
+  * Runs the commands the Switch sends over UDP (media control + macros)
   * Sends the "now playing" info, album art, lyrics, volumes and status to the Switch
   * Settings panel:  http://localhost:8765   (keys, pages, icons, OBS, notifications, language)
 
@@ -41,6 +41,7 @@ except Exception as _e:
     print(f"[warning] 'Now playing' is disabled ({_e}). Install the packages: pip install -r requirements.txt")
     HAVE_SMTC = False
 
+VERSION = "1.2.0"
 UDP_HOST, UDP_PORT = "0.0.0.0", int(os.environ.get("SD_UDP_PORT", "5005"))   # Switch port (set SD_UDP_PORT to change it; same value on the Switch)
 WEB_PORT = int(os.environ.get("SD_WEB_PORT", "8765"))   # settings panel port (set SD_WEB_PORT to change it)
 ALLOWED_IP = os.environ.get("SD_ALLOWED_IP", "")   # ornek: set SD_ALLOWED_IP=192.168.1.50 -> yalnizca bu adresten (Switch) gelen komutlari kabul et
@@ -51,6 +52,7 @@ MAX_MACROS = 9
 VOLUME_STEP = 0.06
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(HERE, "macros.json")
+VIEW_PATH = os.path.join(HERE, "view.json")   # bu bilgisayara ozel: kimlik + Switch'te son acik sayfa (git'e girmez)
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 pyautogui.FAILSAFE = False
@@ -60,8 +62,10 @@ pyautogui.PAUSE = 0
 # ------------------------------------------------------------------ makro ayarlari
 import extras
 
-TYPES = ("hotkey", "write", "run", "app", "url", "action", "widget", "appvol", "seq", "obs")
-NO_LONG = ("widget",)      # uzun basma eylemi olamayan turler
+TYPES = ("hotkey", "write", "run", "app", "url", "action", "widget", "appvol", "seq", "obs", "folder")
+NO_LONG = ("widget", "folder")      # uzun basma eylemi olamayan turler
+FOLDER_MAX = 8                      # klasorde en fazla 8 tus: 9. yer "Geri" tusunundur
+SLEEP_CHOICES = (0, 1, 2, 5, 10, 15, 30, 60)   # gece ekrani (dk); 0: kapali
 PAGE_MAX = 9                        # her sayfa en fazla 3x3 tus; Switch'te kaydirinca sayfa degisir
 
 
@@ -78,8 +82,13 @@ def default_macros():
 
 
 macros_lock = threading.Lock()
-store = {"main": default_macros(), "pages": []}   # pages: [{"id", "name", "macros": [...]}]
+store = {"main": default_macros(), "pages": [], "folders": []}   # pages/folders: [{"id", "name", "macros": [...]}]
 cur_page = None                     # None: ana sayfa; yoksa Switch'te gosterilen sayfanin kimligi
+cur_folder = None                   # Switch'te acik klasorun kimligi (None: klasor acik degil)
+folder_t = 0.0                      # klasorun acildigi an (cift dokunma hemen "Geri"ye basmasin)
+closed_t = 0.0                      # klasorun kapandigi an (cift dokunma alttaki tusa basmasin)
+BACK = {"label": "", "color": "#475569", "type": "back", "value": "", "icon": "", "show_label": False,
+        "long_type": "", "long_value": ""}   # klasorun ilk tusu
 macros = list(store["main"])        # ekranda gosterilen sayfanin tuslari (alt sayfada ilk tus "Geri")
 icon_rt = []                        # gosterilen tuslarin simgeleri {"id", "rgba"}
 all_icons = {}                      # kimlik -> rgba: TUM sayfalardaki simgeler (Switch'e onceden gonderilir)
@@ -88,7 +97,16 @@ settings = {"mono": False,          # True: simgeleri siyah-beyaz goster
             "obs": {"host": "127.0.0.1", "port": 4455, "password": ""},
             "notify": {"enabled": True, "apps": ["discord"]},
             "lang": "",               # arayuz dili: tr | en | de | pt | br | fr | ja | ar (panel + Switch yazilari)
-            "theme": 0}               # Switch temasi: 0 varsayilan, 1 neon sahil, 2 aurora, 3 yilbasi
+            "theme": 0,               # Switch temasi: 0 varsayilan, 1 neon sahil, 2 aurora, 3 yilbasi
+            "media": "auto",          # auto: calan uygulama neyse o; spotify: yalnizca Spotify
+            "sleep": 5,               # gece ekrani: dokunulmadan gecen dakika (0: kapali)
+            "glass": True}            # Switch'te cam tasarim (False: eski duz tasarim)
+
+
+def settings_json():
+    return {k: settings[k] for k in ("obs", "notify", "lang", "theme", "media", "sleep", "glass")}
+
+
 layout_dirty = threading.Event()
 WAL_W, WAL_H = 480, 270                    # duvar kagidi: Switch'e RGB24 olarak gider (ekrana buyutulur)
 WAL_PATH = os.path.join(HERE, "wallpaper.png")  # panelden secilen resmin kopyasi (git'e girmez)
@@ -111,6 +129,8 @@ def clean_macro(m):
     lt = m.get("long_type", "")
     if lt not in TYPES or lt in NO_LONG:
         lt = ""
+    if typ == "folder":                 # klasorun adi ve simgesi olmaz: yalnizca icindekilerin onizlemesi
+        m, icon = dict(m, label="", show_label=False), ""
     return {"label": str(m.get("label", "")).strip()[:24], "color": color, "type": typ,
             "value": str(m.get("value", ""))[:6000], "icon": icon, "show_label": bool(m.get("show_label")),
             "long_type": lt, "long_value": str(m.get("long_value", ""))[:6000]}
@@ -126,7 +146,20 @@ def clean_page(p, used):
 
 
 def all_macros():
-    return store["main"] + [m for p in store["pages"] for m in p["macros"]]
+    return store["main"] + [m for p in store["pages"] + store["folders"] for m in p["macros"]]
+
+
+def clean_folders(raw):
+    """Klasorler: kimlikleri tuslarin degerinde gectigi icin degistirilmez; klasor icinde klasor olmaz."""
+    out, used = [], set()
+    for f in raw or []:
+        fid = str(f.get("id") or "")
+        if not re.fullmatch(r"\w{1,16}", fid) or fid in used:
+            continue
+        c = clean_page(dict(f, macros=[m for m in f.get("macros", []) if m.get("type") != "folder"]), used)
+        c["macros"] = c["macros"][:FOLDER_MAX]
+        out.append(c)
+    return out
 
 
 def make_icon(data_url):
@@ -165,6 +198,7 @@ DEFAULT_BADGES = {
     "obs:scene": ("\uE81E", "#6366f1", "#3730a3"), "obs:mute": ("\uE720", "#22c55e", "#15803d"),
     "appvol:mute": ("\uE74F", "#f59e0b", "#b45309"), "appvol:up": ("\uE767", "#22c55e", "#15803d"),
     "appvol:down": ("\uE993", "#3b82f6", "#1d4ed8"),
+    "folder": ("\uE8B7", "#f59e0b", "#b45309"), "back": ("\uE72B", "#64748b", "#334155"),
 }
 
 
@@ -192,17 +226,68 @@ def effective_icon(m):
     return default_icon(m)
 
 
+def find_folder(fid):
+    return next((f for f in store["folders"] if f["id"] == fid), None)
+
+
+def folder_icon(f):
+    """Klasor tusunun simgesi: icindeki dolu tuslarin ortalanmis kucuk onizlemesi."""
+    from PIL import ImageDraw, ImageFont
+    pairs = [(m, make_icon(effective_icon(m))) for m in f["macros"][:FOLDER_MAX]]
+    pairs = [(m, ic) for m, ic in pairs if ic["id"] or m["label"] or m["value"] or m["type"] == "widget"]  # bos tuslar gorunmez
+    kids, ics = [m for m, _ in pairs], [ic for _, ic in pairs]
+    key = ("fold", tuple((ic["id"], "" if ic["id"] else m["color"] + (m["label"] or m["value"])[:1])
+                         for m, ic in zip(kids, ics)))
+    if key in _icon_cache:
+        return _icon_cache[key]
+    S, n = ICON_SIZE, (2 if len(kids) <= 4 else 3)
+    pad, gap = 28, 14
+    cell = (S - 2 * pad - gap * (n - 1)) // n
+    rows = (len(kids) + n - 1) // n
+    span = lambda k: k * cell + (k - 1) * gap       # k simgenin kapladigi uzunluk
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    ImageDraw.Draw(img).rounded_rectangle([0, 0, S - 1, S - 1], radius=54, fill=(255, 255, 255, 34))
+    for i, (m, ic) in enumerate(zip(kids, ics)):
+        if ic["id"]:
+            t = Image.frombytes("RGBA", (S, S), ic["rgba"]).resize((cell, cell), Image.LANCZOS)
+        else:   # simgesiz tus: kendi renginde kutu + bas harf
+            t = Image.new("RGBA", (cell * 3, cell * 3), (0, 0, 0, 0))
+            d = ImageDraw.Draw(t)
+            d.rounded_rectangle([0, 0, cell * 3 - 1, cell * 3 - 1], radius=int(cell * 0.7), fill=m["color"])
+            font = ImageFont.truetype(os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "segoeuib.ttf"), int(cell * 1.6))
+            d.text((cell * 1.5, cell * 1.5), (m["label"] or m["value"] or "?")[:1].upper(), font=font, fill="white", anchor="mm")
+            t = t.resize((cell, cell), Image.LANCZOS)
+        in_row = min(n, len(kids) - i // n * n)     # eksik satir da ortalanir
+        img.alpha_composite(t, ((S - span(in_row)) // 2 + (i % n) * (cell + gap), (S - span(rows)) // 2 + (i // n) * (cell + gap)))
+    rgba = img.tobytes()
+    res = {"id": (zlib.crc32(rgba) & 0x7FFFFFFF) or 1, "rgba": rgba}
+    _icon_cache[key] = res
+    return res
+
+
+def tile_icon(m):
+    """Tusun Switch'e giden simgesi (klasorse icindekilerin onizlemesi)."""
+    if m["type"] == "folder":
+        f = find_folder(m["value"])
+        if f:
+            return folder_icon(f)
+    return make_icon(effective_icon(m))
+
+
 def rebuild_view():
     """Gosterilen sayfanin tuslarini ve tum sayfalardaki simgeleri hazirlar."""
-    global macros, icon_rt, all_icons, cur_page
+    global macros, icon_rt, all_icons, cur_page, cur_folder
     pg = next((p for p in store["pages"] if p["id"] == cur_page), None)
     if pg is None:
         cur_page = None
-    lst = list(pg["macros"]) if pg else list(store["main"])
-    rt = [make_icon(effective_icon(m)) for m in lst]
+    fd = find_folder(cur_folder)
+    if fd is None:
+        cur_folder = None
+    lst = [BACK] + list(fd["macros"]) if fd else list(pg["macros"]) if pg else list(store["main"])
+    rt = [tile_icon(m) for m in lst]
     allic = {}
-    for m in all_macros():
-        r = make_icon(effective_icon(m))
+    for m in all_macros() + ([BACK] if store["folders"] else []):
+        r = tile_icon(m)
         if r["id"]:
             allic[r["id"]] = r["rgba"]
     with macros_lock:
@@ -212,7 +297,7 @@ def rebuild_view():
     layout_dirty.set()
 
 
-def set_store(main, pages=None, mono=None, new_settings=None):
+def set_store(main, pages=None, mono=None, new_settings=None, folders=None):
     global store
     if mono is not None:
         settings["mono"] = bool(mono)
@@ -230,16 +315,34 @@ def set_store(main, pages=None, mono=None, new_settings=None):
         except (TypeError, ValueError):
             th = 0
         settings["theme"] = th if th in (0, 1, 2, 3) else 0
+        if "media" in new_settings:
+            settings["media"] = "spotify" if new_settings["media"] == "spotify" else "auto"
+        if "sleep" in new_settings:
+            try:
+                sl = int(new_settings["sleep"])
+            except (TypeError, ValueError):
+                sl = 5
+            settings["sleep"] = sl if sl in SLEEP_CHOICES else 5
+        if "glass" in new_settings:
+            settings["glass"] = bool(new_settings["glass"])
         n = new_settings.get("notify") or {}
         settings["notify"] = {"enabled": bool(n.get("enabled", True)),
                               "apps": [str(a).strip()[:60] for a in n.get("apps", []) if str(a).strip()][:20]}
     if pages is None:
         pages = store["pages"]
+    if folders is None:
+        folders = store["folders"]
     used = set()
-    # klasor kaldirildi; 3x5 doneminden kalan sarki widget'i da atilir (bu surumde yok)
-    keep = lambda lst: [m for m in lst if m.get("type") != "folder" and not (m.get("type") == "widget" and m.get("value") == "song")]
-    store = {"main": [clean_macro(m) for m in keep(main)][:MAX_MACROS] or default_macros()[:1],
-             "pages": [clean_page(dict(p, macros=keep(p.get("macros", []))), used) for p in pages][:11]}
+    folders = clean_folders(folders)
+    fids = {f["id"] for f in folders}
+    # karsiligi olmayan klasor tuslari ve 3x5 doneminden kalan sarki widget'i atilir
+    keep = lambda lst: [m for m in lst if not (m.get("type") == "folder" and m.get("value") not in fids)
+                        and not (m.get("type") == "widget" and m.get("value") == "song")]
+    new = {"main": [clean_macro(m) for m in keep(main)][:MAX_MACROS] or default_macros()[:1],
+           "pages": [clean_page(dict(p, macros=keep(p.get("macros", []))), used) for p in pages][:11]}
+    linked = {m["value"] for m in new["main"] + [m for p in new["pages"] for m in p["macros"]] if m["type"] == "folder"}
+    new["folders"] = [f for f in folders if f["id"] in linked]   # tusu silinen klasor de silinir
+    store = new
     rebuild_view()
 
 
@@ -248,19 +351,47 @@ def load_macros():
         try:
             with open(CONFIG_PATH, encoding="utf-8") as f:
                 data = json.load(f)
-            set_store(data["macros"], data.get("pages", []), data.get("mono", False), data.get("settings"))
+            set_store(data["macros"], data.get("pages", []), data.get("mono", False), data.get("settings"),
+                      data.get("folders", []))
             return
         except Exception as e:
             print(f"[uyari] macros.json okunamadi: {e}")
     save_macros(default_macros())
 
 
-def save_macros(main, pages=None, mono=None, new_settings=None):
-    set_store(main, pages, mono, new_settings)
+def save_macros(main, pages=None, mono=None, new_settings=None, folders=None):
+    set_store(main, pages, mono, new_settings, folders)
     with open(CONFIG_PATH, "w", encoding="utf-8") as f:
-        json.dump({"macros": store["main"], "pages": store["pages"], "mono": settings["mono"],
-                   "settings": {"obs": settings["obs"], "notify": settings["notify"], "lang": settings["lang"],
-                                "theme": settings["theme"]}}, f, ensure_ascii=False, indent=2)
+        json.dump({"macros": store["main"], "pages": store["pages"], "folders": store["folders"], "mono": settings["mono"],
+                   "settings": settings_json()}, f, ensure_ascii=False, indent=2)
+
+
+view = {"id": "", "page": None}     # bu bilgisayara ozel durum (view.json)
+
+
+def load_view():
+    """Bu bilgisayarin kimligini ve Switch'te en son acik olan sayfayi geri yukler."""
+    global cur_page
+    try:
+        with open(VIEW_PATH, encoding="utf-8") as f:
+            d = json.load(f)
+        view["id"] = d["id"] if re.fullmatch(r"[0-9a-f]{12}", str(d.get("id"))) else ""
+        view["page"] = d.get("page")
+    except (OSError, ValueError, KeyError, AttributeError):
+        pass
+    if not view["id"]:
+        view["id"] = os.urandom(6).hex()
+        save_view()
+    cur_page = view["page"]
+    rebuild_view()      # sayfa silinmisse ana sayfaya doner
+
+
+def save_view():
+    try:
+        with open(VIEW_PATH, "w", encoding="utf-8") as f:
+            json.dump(view, f)
+    except OSError as e:
+        print(f"[uyari] view.json yazilamadi: {e}")
 
 
 def upgrade_icons():
@@ -307,14 +438,36 @@ def page_index():
 
 
 def goto_page(pid):
-    global cur_page
+    global cur_page, cur_folder
     cur_page = pid if pid and any(p["id"] == pid for p in store["pages"]) else None
+    cur_folder = None
     rebuild_view()
     send(build_layout())
+    if view["page"] != cur_page:
+        view["page"] = cur_page
+        save_view()
+
+
+def open_folder(fid):
+    global cur_folder, folder_t
+    if find_folder(fid):
+        cur_folder, folder_t = fid, time.time()
+        rebuild_view()
+        send(build_layout())
+
+
+def close_folder():
+    global cur_folder, closed_t
+    if cur_folder is not None and time.time() - folder_t > 0.35:
+        cur_folder, closed_t = None, time.time()
+        rebuild_view()
+        send(build_layout())
 
 
 def page_step(d):
     """Switch'te kaydirma: d=+1 sonraki, -1 onceki sayfa (uclarda donmez)."""
+    if cur_folder is not None:
+        return
     ids = page_ids()
     j = page_index() + d
     if 0 <= j < len(ids):
@@ -349,7 +502,7 @@ def run_step(t, v):
             ok = True
             for st in json.loads(v)[:30]:
                 tt = str(st.get("type", ""))
-                if tt in TYPES and tt not in ("seq", "widget"):
+                if tt in TYPES and tt not in ("seq", "widget", "folder"):
                     ok = run_step(tt, str(st.get("value", ""))) and ok
                 try:
                     w = int(st.get("wait") or 0)
@@ -367,6 +520,8 @@ def run_step(t, v):
 
 
 def run_macro(idx, long=False):
+    if time.time() - closed_t < 0.2:    # klasor simdi kapandi: bu dokunus "Geri" icindi
+        return
     with macros_lock:
         m = dict(macros[idx]) if 0 <= idx < len(macros) else None
     if not m:
@@ -378,6 +533,12 @@ def run_macro(idx, long=False):
     else:
         t, v = m["type"], m["value"]
     if t == "widget":
+        return
+    if t == "folder":
+        open_folder(v.strip())
+        return
+    if t == "back":
+        close_folder()
         return
     ok = run_step(t, v)
     if t == "action" and v.strip() == "mic_toggle":  # tik/carpi geri bildirimi yalnizca mikrofon tusunda
@@ -461,13 +622,9 @@ def badge_icon(glyph, c1, c2, slash):
     big = S * F
     hexrgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
     a, b = hexrgb(c1), hexrgb(c2)
-    grad = Image.new("RGB", (big, big))
-    px = grad.load()
-    for y in range(big):
-        t = y / (big - 1)
-        col = tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
-        for x in range(big):
-            px[x, y] = col
+    col = Image.new("RGB", (1, big))               # tek sutunluk gradyan, yana genisletilir
+    col.putdata([tuple(int(a[i] + (b[i] - a[i]) * y / (big - 1)) for i in range(3)) for y in range(big)])
+    grad = col.resize((big, big), Image.NEAREST)
     mask = Image.new("L", (big, big), 0)
     m = int(big * 0.04)
     ImageDraw.Draw(mask).rounded_rectangle([m, m, big - m, big - m], radius=int(big * 0.22), fill=255)
@@ -607,6 +764,10 @@ def tile_flags(m):
         fl.append("long")
     if t == "widget":
         fl.append("w=" + (v or "cpu"))
+    elif t == "folder":
+        fl.append("fold")       # icindekilerin onizlemesi: tusu daha cok doldurur
+    elif t == "back":
+        fl.append("back")
     return "+".join(fl)
 
 
@@ -614,8 +775,14 @@ def build_layout():
     parts = ["LAYOUT", "LG;" + (settings["lang"] or "en")]
     if settings["theme"]:   # TH;n yalnizca tema secilmisse gider (varsayilanda eski bicim)
         parts.append(f"TH;{settings['theme']}")
+    parts.append(f"SL;{settings['sleep']}")
+    parts.append(f"GL;{int(settings['glass'])}")
+    parts.append(f"ID;{view['id']}")
     n = 1 + len(store["pages"])
-    if n > 1:   # sayfa bilgisi: PG;sira;toplam;ad  (Switch'te nokta gostergesi + kaydirma)
+    fd = find_folder(cur_folder)
+    if fd:      # klasor acik: sayfa bilgisi gitmez (kaydirma kapali); klasorun adi yok
+        parts.append("FD;")
+    elif n > 1:   # sayfa bilgisi: PG;sira;toplam;ad  (Switch'te nokta gostergesi + kaydirma)
         pname = "Ana sayfa" if cur_page is None else next((p["name"] for p in store["pages"] if p["id"] == cur_page), "")
         parts.append(f"PG;{page_index()};{n};" + re.sub(r"[;,|]", " ", pname))
     with macros_lock:
@@ -659,8 +826,16 @@ def _powershell(script, env_extra=None, timeout=30):
 
 def list_store_apps():
     """Get-StartApps: AppID icinde '!' olanlar Store uygulamasi (orn. SpotifyAB.SpotifyMusic_xxx!Spotify)."""
-    if time.time() - _store_cache["t"] < 120 and _store_cache["apps"]:
+    if _store_cache["apps"]:   # panel beklemesin: eldeki liste hemen doner, eskiyse arkada yenilenir
+        if time.time() - _store_cache["t"] > 120:
+            _store_cache["t"] = time.time()
+            threading.Thread(target=refresh_store_apps, daemon=True).start()
         return _store_cache["apps"]
+    refresh_store_apps()
+    return _store_cache["apps"]
+
+
+def refresh_store_apps():
     try:
         out = _powershell("Get-StartApps | Where-Object { $_.AppID -like '*!*' } | "
                           "ForEach-Object { $_.Name + \"`t\" + $_.AppID }")
@@ -672,7 +847,6 @@ def list_store_apps():
         _store_cache.update(t=time.time(), apps=apps)
     except Exception as e:
         print(f"[uyari] Store uygulamalari listelenemedi: {e}")
-    return _store_cache["apps"]
 
 
 def store_icon_file(appid):
@@ -759,23 +933,69 @@ def extract_icon(path):
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
-# ------------------------------------------------------------------ Spotify kontrolu
+# ------------------------------------------------------------------ medya kontrolu (Spotify, tarayici, oynaticilar)
 LOOP = None
 MGR = None
+# Windows medya oturumunun kimliginde gecen parca -> (gorunen ad, ses karistiricisindaki exe)
+MEDIA_APPS = (
+    ("spotify", "Spotify", "spotify.exe"), ("msedge", "Edge", "msedge.exe"), ("brave", "Brave", "brave.exe"),
+    ("opera", "Opera", "opera.exe"), ("vivaldi", "Vivaldi", "vivaldi.exe"), ("yandex", "Yandex", "browser.exe"),
+    ("chrome", "Chrome", "chrome.exe"), ("firefox", "Firefox", "firefox.exe"), ("308046b0af4a39cb", "Firefox", "firefox.exe"),
+    ("vlc", "VLC", "vlc.exe"), ("zunemusic", "Media Player", "microsoft.media.player.exe"),
+    ("zunevideo", "Movies & TV", "video.ui.exe"), ("applemusic", "Apple Music", "applemusic.exe"),
+    ("tidal", "TIDAL", "tidal.exe"), ("deezer", "Deezer", "deezer.exe"), ("foobar", "foobar2000", "foobar2000.exe"),
+    ("musicbee", "MusicBee", "musicbee.exe"), ("aimp", "AIMP", "aimp.exe"),
+)
+SWITCH_AFTER = 2.5    # calan uygulama bu kadar sn susunca baska bir calana gecilir (sarki arasi bosluk sayilmaz)
+src = {"aumid": "", "name": "", "exe": "", "spotify": False, "sess": None, "t": 0.0}   # secili medya kaynagi
+
+
+def media_app(aumid):
+    """Oturum kimligi -> (ad, exe). Taninmayan .exe'ler kendi adiyla gosterilir."""
+    a = aumid.lower()
+    for part, name, exe in MEDIA_APPS:
+        if part in a:
+            return name, exe
+    base = re.split(r"[\\/!]", aumid)[-1]
+    if base.lower().endswith(".exe"):
+        return base[:1].upper() + base[1:-4], base.lower()
+    base = base.rsplit(".", 1)[-1]
+    return base[:1].upper() + base[1:24], ""
+
+
+def is_playing(sess):
+    try:
+        return sess.get_playback_info().playback_status == PBS.PLAYING
+    except Exception:
+        return False
 
 
 def pick_session(mgr):
-    """Sadece Spotify oturumu: YouTube vb. etkilenmesin."""
-    for s in mgr.get_sessions():
-        if "spotify" in s.source_app_user_model_id.lower():
-            return s
-    return None
+    """Gosterilecek/kontrol edilecek oturum. auto: calan uygulama; birden fazlaysa secili olan surer.
+    Hicbiri calmiyorsa son secilen kalir (duraklatilan video yeniden baslatilabilsin)."""
+    lst = [(s, s.source_app_user_model_id or "") for s in mgr.get_sessions()]
+    spot = next((s for s, a in lst if "spotify" in a.lower()), None)
+    if settings["media"] == "spotify":
+        return spot
+    now = time.time()
+    mine = [s for s, a in lst if src["aumid"] and a == src["aumid"]]
+    live = next((s for s in mine if is_playing(s)), None)
+    if live is not None:
+        src["t"] = now
+        return live
+    cur = mine[0] if mine else None
+    if src["aumid"] and now - src["t"] < SWITCH_AFTER:
+        return cur
+    playing = [(s, a) for s, a in lst if is_playing(s)]
+    if playing:
+        return next((s for s, a in playing if "spotify" in a.lower()), playing[0][0])
+    return cur or spot or (lst[0][0] if lst else None)
 
 
 async def spotify_cmd(name, arg=None):
     if MGR is None:
         return
-    sess = pick_session(MGR)
+    sess = src["sess"] or pick_session(MGR)
     if sess is None:
         return
     try:
@@ -788,7 +1008,7 @@ async def spotify_cmd(name, arg=None):
         elif name == "seek" and np["dur"] > 0:
             await sess.try_change_playback_position_async(int(arg * np["dur"] * 10000))
     except Exception as e:
-        print(f"  ! Spotify komutu hatasi: {e}")
+        print(f"  ! medya komutu hatasi: {e}")
 
 
 def run_spotify(name, arg=None):
@@ -797,14 +1017,14 @@ def run_spotify(name, arg=None):
 
 
 def change_volume(delta):
-    """Sadece Spotify'in ses seviyesi (Windows ses karistiricisi); sistem sesine dokunmaz."""
+    """Calan uygulamanin ses seviyesi (Windows ses karistiricisi); sistem sesine dokunmaz."""
     try:
         import comtypes
         from pycaw.pycaw import AudioUtilities
         comtypes.CoInitialize()
         try:
             for s in AudioUtilities.GetAllSessions():
-                if s.Process and s.Process.name().lower() == "spotify.exe":
+                if s.Process and s.Process.name().lower() == vol_exe():
                     v = s.SimpleAudioVolume
                     v.SetMasterVolume(min(1.0, max(0.0, v.GetMasterVolume() + delta)), None)
                     return
@@ -816,7 +1036,12 @@ def change_volume(delta):
         print(f"  ! ses hatasi: {e}")
 
 
-# ------------------------------------------------------------------ ses cubuklari (PC + Spotify)
+def vol_exe():
+    """Medya ses cubugunun yonettigi uygulama (kaynak secilmediyse Spotify)."""
+    return src["exe"] if src["aumid"] else "spotify.exe"
+
+
+# ------------------------------------------------------------------ ses cubuklari (PC + calan uygulama)
 vol_state = {"sp": -1.0, "pc": -1.0}      # son okunan degerler (0..1), -1: bilinmiyor
 vol_target = {"sp": None, "pc": None}     # Switch'ten istenen yeni degerler
 vol_lock = threading.Lock()
@@ -843,14 +1068,12 @@ def volume_worker():
             sp_t, pc_t = vol_target["sp"], vol_target["pc"]
             vol_target["sp"] = vol_target["pc"] = None
         try:
-            sessions = None
-            if sp_t is not None:   # sadece Spotify uygulamasinin sesi
-                sessions = AudioUtilities.GetAllSessions()
-                for s in sessions:
-                    if s.Process and s.Process.name().lower() == "spotify.exe":
+            exe = vol_exe()
+            if sp_t is not None:   # sadece calan uygulamanin sesi (tarayicinin birden fazla ses oturumu olabilir)
+                for s in AudioUtilities.GetAllSessions():
+                    if s.Process and s.Process.name().lower() == exe:
                         s.SimpleAudioVolume.SetMasterVolume(sp_t, None)
                         vol_state["sp"] = sp_t
-                        break
             if pc_t is not None:   # bilgisayarin ana sesi
                 if endpoint is None:
                     endpoint = AudioUtilities.GetSpeakers().EndpointVolume
@@ -863,7 +1086,7 @@ def volume_worker():
                 vol_state["pc"] = float(endpoint.GetMasterVolumeLevelScalar())
                 found = -1.0
                 for s in AudioUtilities.GetAllSessions():
-                    if s.Process and s.Process.name().lower() == "spotify.exe":
+                    if s.Process and s.Process.name().lower() == exe:
                         found = float(s.SimpleAudioVolume.GetMasterVolume())
                         break
                 vol_state["sp"] = found
@@ -983,6 +1206,8 @@ def handle_packet(data, ip, port):
                              daemon=True).start()
         except ValueError:
             pass
+    elif text == "BACK":            # Switch'in B tusu: acik klasoru kapat
+        close_folder()
     elif text.startswith("PAGE|"):
         try:
             page_step(1 if int(text[5:]) > 0 else -1)
@@ -1114,8 +1339,55 @@ def web_art(title, artist, album):
         return b""
 
 
-async def poll_media():
+async def read_thumb(props):
+    """Oynaticinin verdigi kapak/video resmi -> 256x256 RGB (yoksa b"")."""
+    ref = props.thumbnail
+    if ref is None:
+        return b""
+    st = await ref.open_read_async()
+    try:
+        size = int(st.size)
+        if not 0 < size <= 8 * 1024 * 1024:
+            return b""
+        buf = Buffer(size)
+        await st.read_async(buf, size, InputStreamOptions.READ_AHEAD)
+        data = bytes(memoryview(buf))[:buf.length]
+    finally:
+        st.close()
+    img = Image.open(io.BytesIO(data)).convert("RGB")
+    rgb = ImageOps.fit(img, (ART_SIZE, ART_SIZE), Image.LANCZOS).tobytes()
+    return b"" if is_blank(rgb) else rgb
+
+
+def set_art(art):
     global ART_COUNTER
+    h = zlib.crc32(art)
+    if h != np["hash"]:
+        ART_COUNTER = ART_COUNTER % 0xFFFFFF + 1  # asla sifirlanmayan kimlik
+        np.update(art=art, art_id=ART_COUNTER, hash=h)
+
+
+async def thumb_step(props, ck, now_t):
+    """Spotify disi kaynaklarda kapak: oynaticinin kendi resmi. Parca degisince resim biraz gec gelebilir,
+    bu yuzden ilk saniyelerde sik, sonra seyrek okunur."""
+    age = now_t - np["key_t"]
+    if age < 0.4 or now_t - np["th_t"] < (0.7 if age < WINDOW else 10.0):
+        return
+    np["th_t"] = now_t
+    try:
+        art = await read_thumb(props)
+    except Exception:
+        art = b""
+    if art:
+        if zlib.crc32(art) == np["hash"] and np.get("art_owner") != ck and age < 2.5:
+            return      # hala onceki parcanin resmi olabilir
+        set_art(art)
+        np.update(settled=True, art_owner=ck, no_thumb=False)
+    elif age > 2.5 and np.get("art_owner") != ck:
+        np["no_thumb"] = True
+
+
+async def poll_media():
     sess = pick_session(MGR)
     if sess is None:
         # sarki/albüm gecisinde Spotify oturumu bir an kaybolabilir: hemen sifirlama (kapak yanip sonmesin)
@@ -1123,8 +1395,15 @@ async def poll_media():
         if np["gone"] >= 6:
             np.update(title="", artist="", playing=False, pos=0.0, dur=0.0, art_id=0, art=b"", hash=None,
                       key=None, empty=0, s_title="", s_artist="", s_pos=0.0, s_dur=0.0)
+            src.update(aumid="", name="", exe="", spotify=False, sess=None)
         return None
     np["gone"] = 0
+    src["sess"] = sess
+    aumid = sess.source_app_user_model_id or ""
+    if aumid != src["aumid"]:
+        name, exe = media_app(aumid)
+        src.update(aumid=aumid, name=name, exe=exe, spotify="spotify" in aumid.lower(), t=time.time())
+        print(f"  medya kaynagi: {name}")
     props = await sess.try_get_media_properties_async()
     title, artist = props.title or "", props.artist or ""
     # sarki gecisinde Spotify bir an bos baslik verebilir: kisa sureli bosluklari yoksay
@@ -1133,20 +1412,21 @@ async def poll_media():
         return sess
     np["empty"] = 0
 
-    playing = sess.get_playback_info().playback_status == PBS.PLAYING
+    info = sess.get_playback_info()
+    playing = info.playback_status == PBS.PLAYING
     tl = sess.get_timeline_properties()
     dur = (tl.end_time - tl.start_time).total_seconds() * 1000
     pos = (tl.position - tl.start_time).total_seconds() * 1000
     if playing:
         try:
-            pos += (datetime.now(timezone.utc) - tl.last_updated_time).total_seconds() * 1000
+            pos += (datetime.now(timezone.utc) - tl.last_updated_time).total_seconds() * 1000 * (info.playback_rate or 1.0)
         except Exception:
             pass
     pos = max(0.0, min(pos, dur)) if dur > 0 else 0.0
 
     now_t = time.time()
     album = props.album_title or ""
-    key = (title, artist)
+    key = (title, artist, src["aumid"])
     if key != np["key"]:
         first = np["key"] is None or not np["s_title"]
         same_album = (not first) and album != "" and album == np["album"]
@@ -1154,12 +1434,18 @@ async def poll_media():
         np.update(key=key, key_t=now_t, cand_hash=None, cand_n=0, notart=0, settled=first or same_album)
     np["album"] = album
 
-    # Kapak: Spotify'dan degil, parca adi + sanatcidan internet servisinden (web_art) alinir; arka planda aranir.
+    # Kapak: Spotify'da parca adi + sanatcidan internet servisinden (web_art) alinir; arka planda aranir.
     # Bulunamazsa 15 sn arayla 3 kez denenir. Yeni kapak gelince yazilarla birlikte duyurulur.
-    ck = (title, artist)
-    if title:
-        if np.get("art_for") != ck:   # yeni parca
-            np.update(art_for=ck, art_tries=0, art_try_t=0.0, art_fut=None)
+    # Diger kaynaklarda oynaticinin kendi resmi kullanilir; resim yoksa ve album bilgisi varsa (muzik) aranir.
+    # Album bilgisi olmayan basliklar (tarayicidaki videolar) hicbir internet servisine gonderilmez.
+    ck = (title, artist, src["aumid"])
+    if title and np.get("art_for") != ck:   # yeni parca
+        np.update(art_for=ck, art_tries=0, art_try_t=0.0, art_fut=None, th_t=0.0, no_thumb=False)
+    if title and not src["spotify"] and not np["no_thumb"]:
+        await thumb_step(props, ck, now_t)
+    if title and not src["spotify"] and np["no_thumb"] and not album:
+        ART_CACHE.setdefault(ck, b"")       # resim yok ve aranmaz
+    if title and (src["spotify"] or np["no_thumb"]):
         fut = np.get("art_fut")
         if fut is not None and fut.done():
             np["art_fut"] = None
@@ -1180,21 +1466,18 @@ async def poll_media():
             np["art_fut"] = asyncio.get_running_loop().run_in_executor(None, web_art, title, artist, album)
         art = ART_CACHE.get(ck, b"")
         if art:
-            h = zlib.crc32(art)
-            if h != np["hash"]:
-                ART_COUNTER = ART_COUNTER % 0xFFFFFF + 1  # asla sifirlanmayan kimlik
-                np.update(art=art, art_id=ART_COUNTER, hash=h)
+            set_art(art)
             np.update(settled=True, art_owner=ck)
         elif ck in ART_CACHE:   # bulunamadi: eski sarkinin kapagi kalmasin
             if np["art_id"]:
                 np.update(art=b"", art_id=0, hash=None)
             np.update(settled=True, art_owner=None)
-        elif np.get("art_owner") != ck and np["art_id"] and now_t - np["key_t"] > 5.0:
-            np.update(art=b"", art_id=0, hash=None, art_owner=None)   # yenisi gec geliyor: eskiyi tutma
+    if title and np.get("art_owner") != ck and np["art_id"] and now_t - np["key_t"] > 5.0:
+        np.update(art=b"", art_id=0, hash=None, art_owner=None)   # yenisi gec geliyor: eskiyi tutma
     if not np["settled"] and now_t - np["key_t"] > SETTLE_MAX:
         np["settled"] = True
     if np["settled"]:
-        np.update(s_title=title, s_artist=artist, s_pos=pos, s_dur=dur)
+        np.update(s_title=title, s_artist=artist, s_pos=pos, s_dur=dur, s_music=src["spotify"] or bool(album))
     np.update(title=title, artist=artist, playing=playing, pos=pos, dur=dur)
     return sess
 
@@ -1204,6 +1487,11 @@ def send_state():
     a = np["s_artist"].replace("|", "/")
     msg = f"STATE|{int(np['playing'])}|{int(np['s_pos'])}|{int(np['s_dur'])}|{np['art_id']}|{t}|{a}"
     send(msg.encode("utf-8")[:1200])
+    if src["aumid"] or settings["media"] == "auto":
+        name, sp = src["name"], src["spotify"]
+    else:
+        name, sp = "Spotify", True
+    send(f"SRC|{re.sub('[|]', ' ', name)}|{int(sp)}".encode("utf-8"))   # sesi/bilgisi gosterilen uygulama
 
 
 # ------------------------------------------------------------------ duvar kagidi (panelden yuklenir)
@@ -1214,7 +1502,7 @@ WAL_STATE = (0, b"")
 def set_wal_raw(img):
     global WAL_STATE
     raw = img.tobytes()
-    wid = (zlib.crc32(raw) ^ int(time.time() * 1000)) & 0xFFFFFFFF or 1
+    wid = zlib.crc32(raw) or 1   # ayni resim = ayni kimlik: Switch onbellegindeki resim yeniden gonderilmez
     WAL_STATE = (wid, raw)
 
 
@@ -1348,6 +1636,9 @@ def track_lyrics():
     if key != lyr["key"]:
         LYR_COUNTER = LYR_COUNTER % 0xFFFFFF + 1
         lyr.update(id=LYR_COUNTER, key=key, status=0, data=b"")
+        if not np.get("s_music"):   # video vb.: basligi soz servisine gonderme
+            lyr["status"] = 2
+            return
         threading.Thread(target=lyr_worker, args=(LYR_COUNTER, key[0], key[1], key[2]), daemon=True).start()
 
 
@@ -1430,8 +1721,11 @@ class Web(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", ctype + "; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.end_headers()
+            self.wfile.write(body)
+        except ConnectionError:
+            pass    # panel sayfasi bu arada kapandi/yenilendi
 
     def _trusted(self):
         origin = self.headers.get("Origin")
@@ -1448,10 +1742,14 @@ class Web(BaseHTTPRequestHandler):
             with open(PANEL_PATH, "rb") as f:
                 self._ok(f.read(), "text/html")
         elif self.path == "/api/macros":
-            self._ok(json.dumps({"macros": store["main"], "pages": store["pages"], "mono": settings["mono"],
-                                 "settings": {"obs": settings["obs"], "notify": settings["notify"], "lang": settings["lang"],
-                                              "theme": settings["theme"]},
+            self._ok(json.dumps({"macros": store["main"], "pages": store["pages"], "folders": store["folders"],
+                                 "mono": settings["mono"], "settings": settings_json(),
                                  "defaults": {k: default_icon({"type": k, "value": ""}) for k in ("seq",)}
+                                 }).encode("utf-8"))
+        elif self.path == "/api/status":     # panelin ust cubugu ve Deckly.exe
+            self._ok(json.dumps({"version": VERSION, "switch": client["addr"][0] if client_active() else "",
+                                 "ips": PC_IPS, "udp": UDP_PORT,
+                                 "media": {"name": src["name"], "title": np["s_title"], "playing": np["playing"]}
                                  }).encode("utf-8"))
         elif self.path == "/api/obs":
             self._ok(json.dumps(obs.info()).encode("utf-8"))
@@ -1484,15 +1782,23 @@ class Web(BaseHTTPRequestHandler):
         try:
             if self.path == "/api/macros":
                 body = self._json_body()
-                save_macros(body["macros"], body.get("pages", []), body.get("mono"), body.get("settings"))
+                save_macros(body["macros"], body.get("pages", []), body.get("mono"), body.get("settings"),
+                            body.get("folders"))
                 self._ok(b"{}")
             elif self.path == "/api/run":      # panelden: bir tusu hemen dene (kisa/uzun)
                 m = clean_macro(self._json_body().get("macro", {}))
                 def go(m=m):
+                    if m["type"] == "folder":
+                        open_folder(m["value"])     # klasoru Switch'te ac
+                        return
                     ok = run_step(m["type"], m["value"]) if m["type"] != "widget" else True
                     print(f"  panel denemesi: {m['type']} -> {'tamam' if ok else 'basarisiz'}")
                 threading.Thread(target=go, daemon=True).start()
                 self._ok(b"{}")
+            elif self.path == "/api/night":    # panelden: Switch'te gece ekranini hemen ac
+                on = client_active()
+                send(b"NIGHT")
+                self._ok(json.dumps({"ok": on}).encode())
             elif self.path == "/api/notify/test":
                 notify_push("Deckly", "Deneme bildirimi", "Bildirimler calisiyor")
                 self._ok(b"{}")
@@ -1515,10 +1821,24 @@ class Web(BaseHTTPRequestHandler):
             self.send_error(400)
 
 
+PC_IPS = []
+
+
+def warm_up():
+    """Panelin agir listelerini onceden hazirlar: panel ilk acilista beklemesin."""
+    try:
+        presets_json()
+        list_store_apps()
+    except Exception as e:
+        print(f"[uyari] on hazirlik: {e}")
+
+
 def main():
     load_macros()
+    load_view()
     wallpaper_load()
     threading.Thread(target=upgrade_icons, daemon=True).start()
+    threading.Thread(target=warm_up, daemon=True).start()
     threading.Thread(target=udp_thread, daemon=True).start()
     threading.Thread(target=volume_worker, daemon=True).start()
     threading.Thread(target=state_icon_worker, daemon=True).start()
@@ -1528,6 +1848,7 @@ def main():
     web = ThreadingHTTPServer(("127.0.0.1", WEB_PORT), Web)
     threading.Thread(target=web.serve_forever, daemon=True).start()
     ips = socket.gethostbyname_ex(socket.gethostname())[2]
+    PC_IPS[:] = ips
     print(f"Listening on UDP :{UDP_PORT}  |  this PC: {', '.join(ips)}")
     print(f"Settings panel: http://localhost:{WEB_PORT}")
     print("Start the app on the Switch - it finds this PC automatically (or set ip= in sd:/switch/Deckly/config.txt).")

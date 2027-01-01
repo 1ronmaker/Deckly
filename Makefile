@@ -25,7 +25,7 @@ INCLUDES    := include
 
 APP_TITLE   := Deckly
 APP_AUTHOR  := 1ronmaker
-APP_VERSION := 1.0.0
+APP_VERSION := 1.2.0
 # ICON      := icon.jpg   (256x256 jpg, opsiyonel)
 
 #---------------------------------------------------------------------------------
@@ -39,7 +39,7 @@ LDFLAGS  = -specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $
 
 # SDL2_ttf + bagimliliklari. SDL2'nin kendi bagimliliklari (EGL/glapi/drm_nouveau) sdl2-config'ten gelir.
 LIBS := -lSDL2_ttf -lfreetype -lharfbuzz -lbz2 -lpng16 -lz \
-        `$(PORTLIBS)/bin/sdl2-config --libs` -lnx -lm
+        `$(PORTLIBS)/bin/sdl2-config --libs` -lGLESv2 -lglapi -ldrm_nouveau -lnx -lm
 
 LIBDIRS := $(PORTLIBS) $(LIBNX)
 
@@ -137,6 +137,11 @@ $(OUTPUT).elf: $(OFILES)
 $(OFILES_SRC): $(HFILES_BIN)
 
 %.bin.o %_bin.h: %.bin
+	@echo $(notdir $<)
+	@$(bin2o)
+
+# data/*.ttf: uygulamanin yazi tipleri (Inter ve Unbounded, SIL OFL 1.1; lisanslari data/LICENSE-*)
+%.ttf.o %_ttf.h: %.ttf
 	@echo $(notdir $<)
 	@$(bin2o)
 

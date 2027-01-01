@@ -1,164 +1,417 @@
 <!doctype html>
 <html lang="tr">
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Deckly</title>
+<meta name="description" content="Switch'teki Deckly tuşlarını bu bilgisayardan ayarlayın.">
 <style>
-*{box-sizing:border-box}
-html,body{height:100%;margin:0}
-body{font-family:"Segoe UI",system-ui,sans-serif;background:#1c1c1e;color:#e8e8ea;display:flex;flex-direction:column}
-#langsw{position:absolute;right:18px;display:flex;gap:4px}#langsw span{cursor:pointer;font-size:12px;padding:4px 9px;border-radius:8px;color:#8e8e93;letter-spacing:0}
-#langsw span.on{background:#2f4a86;color:#fff}
-.themes{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.themeopt{border-radius:12px;padding:34px 10px 10px;font-size:13px;cursor:pointer;border:2px solid #2a2a36;color:#fff;text-shadow:0 1px 3px #000b;transition:border-color .12s,box-shadow .12s}
-.themeopt:hover{border-color:#4a4a5a}.themeopt.on{border-color:#5b8cff;box-shadow:0 0 0 2px #5b8cff55}
-.titlebar{position:relative;height:46px;background:#2b2b2d;border-bottom:1px solid #111;display:flex;align-items:center;justify-content:center;
- font-weight:700;letter-spacing:.5px;font-size:15px;flex:none}
-#app{flex:1;display:flex;min-height:0}
-main{flex:1;padding:28px 44px;overflow:auto;display:flex;flex-direction:column}
-main h1{font-size:26px;margin:0 0 4px}
-main .sub{color:#8e8e93;font-size:14px;margin:0 0 18px}
-.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px;align-items:center}
-.tab{background:#2a2a2e;border:1px solid #3c3c43;color:#ddd;border-radius:10px;padding:8px 15px;cursor:pointer;font-size:14px}
-.tab:hover{background:#34343a}.tab.on{background:#2f4a86;border-color:#5b8cff;color:#fff}.tab.add{border-style:dashed;color:#8e8e93}
-#grid{display:flex;flex-direction:column;gap:16px;align-items:center;margin:8px 0 6px}
-.row{display:flex;gap:16px;justify-content:center}
-.key{width:124px;height:124px;border-radius:26px;position:relative;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;
- background:linear-gradient(160deg,#32323a,#1c1c22);box-shadow:0 0 0 3px #26262c;transition:transform .08s,box-shadow .12s;user-select:none;overflow:hidden}
-.key::after{content:"";position:absolute;inset:0;background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(0,0,0,.28));pointer-events:none}
-.key:hover{transform:translateY(-2px)}
-.key.sel{box-shadow:0 0 0 5px #5b8cff,0 0 22px #5b8cff66}
-.key.over{box-shadow:0 0 0 5px #1db954}
-.key.back{opacity:.55;cursor:default}.key.back:hover{transform:none}
-.key img{width:56%;height:56%;object-fit:contain;position:relative;z-index:1;pointer-events:none}
-.key.hasl img{width:46%;height:46%}
+/* Hallmark · shape: app screen · genre: atmospheric · theme: custom · redesign: full
+ * idea: "the page is the console: blue on the left, pink on the right, the deck in the middle, and glass controls floating over whatever theme the Switch shows" · vibe: "thick clear lens over a lit screen"
+ * paper: oklch(20.5% 0.014 265) · accent: per Switch theme, default oklch(76% 0.13 232) · display: Segoe UI Variable Display · body: Segoe UI Variable Text
+ * nav: floating glass capsule, a bottom tab bar under 1000px · signature: the drop that slides between tabs and turns the label at its edge · states: loading, empty, error, full
+ * axes: dark/grotesk-sans/cool · posture: full scene, flat sheets · modes: light+dark · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: R, the lens needs detail behind it to bend; the scene carries it so sheets stay plain */
+/* Hallmark · waive 1 · Segoe UI Variable, the Windows face · Deckly is a Windows program and this panel opens inside its window; nothing is downloaded */
+/* Hallmark · waive 12 · linear() spring on glass press and on the tab drop only · the owner's brief asks for a spring press and a liquid tab drop */
+/* Hallmark · waive 29 · the scene is a canvas drawing of the Switch theme the user picked · it is the product's own picture, still, luminance capped behind text */
+:root{color-scheme:light dark;
+ --color-ground:light-dark(oklch(88% .02 265),oklch(17% .016 265));
+ --color-paper:light-dark(oklch(98.5% .004 265),oklch(20.5% .014 265));
+ --color-paper-2:light-dark(oklch(94.5% .007 265),oklch(26% .016 265));
+ --color-paper-3:light-dark(oklch(91% .01 265),oklch(31% .018 265));
+ --color-ink:light-dark(oklch(22% .02 265),oklch(97% .004 265));
+ --color-ink-2:light-dark(oklch(45% .02 265),oklch(77% .014 265));
+ --color-edge:light-dark(oklch(63% .015 265),oklch(52% .016 265));
+ --color-rule:light-dark(oklch(87% .01 265),oklch(33% .016 265));
+ --color-tile:light-dark(oklch(98.5% .004 265),oklch(23% .015 265));
+ --color-tile-2:light-dark(oklch(93% .008 265),oklch(33% .017 265));
+ --color-accent:light-dark(oklch(50% .12 240),oklch(76% .13 232));
+ --color-accent-1:light-dark(oklch(50% .19 352),oklch(78% .14 352));--color-accent-2:light-dark(oklch(46% .09 175),oklch(81% .13 172));--color-accent-3:light-dark(oklch(48% .1 75),oklch(85% .12 88));
+ --color-accent-ink:light-dark(oklch(98.5% .005 265),oklch(18% .03 265));
+ --color-focus:var(--color-ink);--color-on-key:oklch(98% .004 265);
+ --color-error:light-dark(oklch(50% .19 27),oklch(76% .13 22));
+ --color-success:light-dark(oklch(46% .11 155),oklch(80% .15 155));
+ --color-lamp:light-dark(oklch(55% .02 265),oklch(68% .015 265));
+ /* cam */
+ --glass-clear:light-dark(oklch(99% .003 265/.14),oklch(97% .01 265/.05));
+ --glass-frost:light-dark(oklch(98.5% .004 265/.62),oklch(20% .014 265/.68));
+ --glass-solid:light-dark(oklch(98.5% .004 265),oklch(25% .016 265));
+ --rim-hi:light-dark(oklch(99.5% .002 265/.98),oklch(99% .005 265/.9));
+ --rim-mid:light-dark(oklch(99% .002 265/.5),oklch(99% .005 265/.2));
+ --rim-lo:light-dark(oklch(60% .02 265/.35),oklch(99% .005 265/.06));
+ --glass-lip:light-dark(oklch(99% .002 265/.8),oklch(99% .005 265/.28));
+ --glass-core:light-dark(oklch(40% .03 265/.16),oklch(8% .02 265/.45));
+ --glass-glow:light-dark(oklch(99.5% .002 265/.75),oklch(99% .01 265/.38));
+ --shade-near:light-dark(oklch(30% .03 265/.16),oklch(6% .02 265/.4));
+ --shade-far:light-dark(oklch(30% .04 265/.32),oklch(5% .02 265/.62));
+ /* yazı */
+ --font-body:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+ --font-display:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+ --font-outlier:"Segoe Fluent Icons","Segoe MDL2 Assets";
+ --text-xs:.75rem;--text-sm:.8125rem;--text-md:.9375rem;--text-lg:1.125rem;--text-xl:1.625rem;
+ --space-3xs:2px;--space-2xs:4px;--space-xs:8px;--space-sm:12px;--space-md:16px;--space-lg:24px;--space-xl:40px;--space-2xl:64px;
+ /* iç içe köşeler: dış yarıçap eksi boşluk */
+ --bar:48px;--bar-pad:4px;--radius-sheet:30px;--sheet-pad:22px;--radius-in:12px;--radius-pill:999px;
+ --key:clamp(88px,15.2dvh,164px);--key-gap:calc(var(--key)*.115);--radius-key:calc(var(--key)*.235);
+ --edge-gap:16px;--top:calc(var(--edge-gap) + var(--bar) + var(--space-md));
+ --ease-out:cubic-bezier(.16,1,.3,1);--dur-micro:120ms;--dur-short:220ms;--dur-spring:640ms;
+ --spring:linear(0,.009,.035 2.1%,.141,.281 6.7%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1.004 83.8%,1);
+ --z-chrome:30;--z-note:40;--la:135deg}
+:root[data-scene="1"]{--color-accent:var(--color-accent-1)}:root[data-scene="2"]{--color-accent:var(--color-accent-2)}:root[data-scene="3"]{--color-accent:var(--color-accent-3)}
+
+*,*::before,*::after{box-sizing:border-box}
+html,body{overflow-x:clip;margin:0}
+html{background:var(--color-ground)}#app{scroll-padding-top:var(--top)}
+::-webkit-scrollbar{width:12px;height:12px}::-webkit-scrollbar-thumb{background:var(--color-edge);border:4px solid transparent;background-clip:padding-box;border-radius:var(--radius-pill)}::-webkit-scrollbar-thumb:hover{background-color:var(--color-ink-2)}::-webkit-scrollbar-track{background:none;margin-block:var(--space-lg)}#app::-webkit-scrollbar-track{margin-top:var(--top)}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:var(--color-edge) transparent}}
+body{height:100dvh;overflow:hidden;font:400 var(--text-md)/1.5 var(--font-body);color:var(--color-ink);-webkit-font-smoothing:antialiased;caret-color:var(--color-accent)}
+button,input,select{font:inherit;color:inherit}
+button{touch-action:manipulation}
+[hidden]{display:none!important}
+::selection{background:color-mix(in oklab,var(--color-accent) 30%,transparent)}
+:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+h1,h2,h3{margin:0;font-family:var(--font-display);font-synthesis:none;overflow-wrap:break-word;min-width:0;text-wrap:balance}
+h2{font-size:var(--text-xl);font-weight:650;line-height:1.15;letter-spacing:-.012em}
+h3{font-size:var(--text-lg);font-weight:600;line-height:1.3;margin:0 0 var(--space-2xs)}
+p{margin:0;text-wrap:pretty}
+.ic,.g{font-family:var(--font-outlier);font-weight:400;font-style:normal;line-height:1}
+.scene{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;transition:opacity 420ms var(--ease-out)}
+.scene.off{opacity:0}
+
+/* ---------------------------------------------------------------- cam: yalnızca sahnenin üstünde yüzen parçalar */
+.glass{position:relative;border:0;border-radius:var(--radius-pill);color:var(--color-ink);
+ background:var(--glass-frost);-webkit-backdrop-filter:blur(10px) saturate(1.7);backdrop-filter:blur(10px) saturate(1.7);
+ box-shadow:inset 0 1px 1px var(--glass-lip),inset 0 0 12px -2px var(--glass-core),0 1px 3px var(--shade-near),0 20px 44px -14px var(--shade-far);
+ transform:scale(var(--gx,1),var(--gy,1));transition:transform var(--dur-spring) var(--spring)}
+.lens .glass{background:var(--glass-clear);backdrop-filter:blur(4px) saturate(1.55) var(--lens,brightness(1))}
+.glass::before,.glass::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none}
+/* 1px kenar ışığı: ışığın geldiği köşe parlak, karşı köşe ikinci bir yansıma */
+.glass::before{padding:1px;background:linear-gradient(var(--la),var(--rim-hi),var(--rim-mid) 24%,var(--rim-lo) 48%,var(--rim-lo) 60%,var(--rim-mid) 80%,var(--rim-hi));
+ -webkit-mask:linear-gradient(black,black) content-box exclude,linear-gradient(black,black);mask:linear-gradient(black,black) content-box exclude,linear-gradient(black,black);z-index:3}
+.glass::after{background:radial-gradient(90px circle at var(--px,50%) var(--py,50%),var(--glass-glow),transparent 72%);opacity:0;transition:opacity 420ms var(--ease-out);z-index:0}
+.glass.press,button.glass:enabled:active{transform:scale(var(--sx,1.04),var(--sy,.95));transition:transform var(--dur-micro) var(--ease-out)}
+.glass.press::after,button.glass:enabled:active::after{opacity:1;transition-duration:var(--dur-micro)}
+.solid .glass{background:var(--glass-solid);-webkit-backdrop-filter:none;backdrop-filter:none}
+.solid .glass::before{background:var(--color-edge)}
+@media (prefers-reduced-transparency:reduce){:root:not(.lens,.frost) .glass{background:var(--glass-solid);-webkit-backdrop-filter:none;backdrop-filter:none}:root:not(.lens,.frost) .glass::before{background:var(--color-edge)}}
+@media (prefers-contrast:more){.glass{background:var(--glass-solid)!important;backdrop-filter:none!important}.glass::before{background:var(--color-ink)}}
+
+/* üst katman */
+header{position:fixed;inset:var(--edge-gap) var(--edge-gap) auto;z-index:var(--z-chrome);display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:var(--space-sm);align-items:center;pointer-events:none}
+header>*{pointer-events:auto}
+#brand{justify-self:start;height:var(--bar);display:flex;align-items:center;gap:var(--space-sm);padding:0 var(--space-lg) 0 20px;max-width:100%;white-space:nowrap}
+#brand b{font:700 var(--text-lg)/1 var(--font-display);letter-spacing:-.01em}
+#stat,#msg{font-size:var(--text-sm);overflow:hidden;text-overflow:ellipsis}
+#stat{display:flex;align-items:center;gap:var(--space-xs)}
+#stat::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--color-lamp)}
+#stat.on::before{background:var(--color-success)}#stat.err::before{background:var(--color-error)}
+#msg:empty{display:none}#msg{font-weight:600}#msg.err{text-decoration:underline wavy var(--color-error);text-underline-offset:3px}
+#langbox{justify-self:end;height:var(--bar);display:flex;align-items:center}
+#lang{height:100%;border:0;background:none;border-radius:inherit;padding:0 var(--space-md);font-size:var(--text-sm);cursor:pointer;width:auto}
+
+/* kapsül sekmeler + sıvı damla */
+.seg{display:flex;max-width:100%;height:var(--bar)}
+.seg>.scroll{overflow:auto hidden;scrollbar-width:none;border-radius:inherit;position:relative;z-index:1}
+.seg>.scroll::-webkit-scrollbar{display:none}
+.rel{position:relative;width:max-content;height:100%}
+.list,.drop{display:flex;height:100%;padding:var(--bar-pad);gap:var(--space-3xs)}
+.list{position:relative}
+.drop{position:absolute;inset:0;background:var(--color-accent);pointer-events:none;visibility:hidden}
+.it{display:flex;align-items:center;gap:var(--space-xs);flex:none;height:100%;border:0;margin:0;background:none;border-radius:var(--radius-pill);padding:0 var(--space-md);font-size:var(--text-sm);font-weight:600;line-height:1;white-space:nowrap;color:var(--color-ink);cursor:pointer}
+.it .ic{font-size:1rem}
+.drop .it{color:var(--color-accent-ink)}
+.list .it:hover:not(.on){background:color-mix(in oklab,var(--color-ink) 12%,transparent)}
+.it:focus-visible{outline-offset:-3px}
+
+/* ---------------------------------------------------------------- yerleşim */
+#app{height:100dvh;overflow:clip auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-lg);align-items:start;padding:var(--top) max(var(--edge-gap),calc((100% - 1760px)/2)) var(--edge-gap)}
+/* kayan içerik üst camın altına girerken sahneye karışır (maske burada olsaydı içerideki camlar arkasını göremezdi) */
+.fade{position:fixed;inset:0 0 auto;width:100%;height:calc(var(--edge-gap) + var(--bar) + 4px);z-index:20;pointer-events:none;transition:opacity var(--dur-short) var(--ease-out);-webkit-mask:linear-gradient(black 8px,transparent);mask:linear-gradient(black 8px,transparent)}
+.js:not(.scrolled) .fade{opacity:0}
+#app:has(>aside[hidden]){grid-template-columns:minmax(0,1fr)}
+main{min-width:0}
+.sect{display:none}.sect.on{display:block}
+.head{margin-bottom:var(--space-md)}
+.head .sub{margin-top:var(--space-2xs)}
+#s-keys.on{display:flex;flex-direction:column;align-items:center;min-height:calc(100dvh - var(--top) - var(--edge-gap));padding-bottom:var(--space-md)}
+#s-keys .head{text-align:center}
+#pgedit{margin-top:var(--space-sm);justify-content:center}#pgedit input{width:170px;border-radius:var(--radius-pill);height:36px;padding-inline:var(--space-md)}
+#crumb{margin-top:var(--space-sm);font-weight:600;display:flex;gap:var(--space-xs);align-items:center}#crumb:empty{display:none}
+.col{display:flex;flex-direction:column;gap:var(--space-md);min-width:0}
+.sheets{display:grid;gap:var(--space-md);align-items:start}
+#s-look.on,#s-media.on,#s-note.on,#s-obs.on{max-width:640px;margin:var(--space-xs) auto var(--space-xl)}
+@media (min-width:1000px){#s-look.on{max-width:1060px}#s-look .sheets{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}}
+
+/* düz içerik yüzeyi */
+.box,aside,#preBox{background:var(--color-paper);border-radius:var(--radius-sheet);box-shadow:0 24px 60px -30px var(--shade-far)}
+.box{padding:var(--sheet-pad)}
+.note{color:var(--color-ink-2);font-size:var(--text-sm);margin:0 0 var(--space-sm);max-width:62ch}
+.lab{display:block;font-size:var(--text-sm);font-weight:600;margin:0 0 var(--space-xs)}
+.fld{margin-bottom:var(--space-md)}
+.two{display:flex;gap:var(--space-xs);align-items:center}.two>:is(input,select,.grow){flex:1 1 0;min-width:0}
+.wrap{display:flex;gap:var(--space-xs);flex-wrap:wrap;align-items:center}
+.stat{font-size:var(--text-sm);margin:var(--space-xs) 0 0;min-height:1lh}.wrap>.stat{margin:0}.box:has(>.stat:last-child){padding-bottom:var(--space-sm)}
+.ok{color:var(--color-success)}.bad{color:var(--color-error)}
+
+/* alanlar */
+input:not([type=checkbox],[type=color],[type=file]),select{width:100%;height:40px;background:var(--color-paper-2);border:1px solid var(--color-edge);border-radius:var(--radius-in);padding:0 var(--space-sm)}
+#lang{height:100%;border:0;background:none;border-radius:inherit;width:auto;padding:0 var(--space-md)}
+input::placeholder{color:var(--color-ink-2);opacity:1}
+option{background:var(--color-paper);color:var(--color-ink)}
+input:focus-visible,select:focus-visible{outline:2px solid var(--color-focus);outline-offset:-2px}
+input:hover:not(:disabled),select:hover:not(:disabled){background-color:var(--color-paper-3)}#lang:hover{background:none}
+input[type=color]{width:56px;height:40px;padding:var(--space-2xs);background:var(--color-paper-2);border:1px solid var(--color-edge);border-radius:var(--radius-in);cursor:pointer;flex:none}
+@supports (appearance:base-select){
+ select,::picker(select){appearance:base-select}
+ select{display:flex;align-items:center;gap:var(--space-xs);cursor:pointer}
+ select::picker-icon{content:"\E70D";font:400 .75rem/1 var(--font-outlier);margin-inline-start:auto;color:inherit}
+ ::picker(select){background:var(--color-paper-2);color:var(--color-ink);border:0;border-radius:20px;padding:var(--space-2xs);margin-block:var(--space-2xs);box-shadow:0 24px 50px -16px var(--shade-far);max-height:min(420px,70dvh)}
+ option{display:flex;gap:var(--space-xs);align-items:center;min-height:36px;padding:0 var(--space-sm);border-radius:16px;font-size:var(--text-sm);font-weight:400;background:none;white-space:nowrap}
+ option:is(:hover,:focus-visible){background:var(--color-paper-3);outline:none}
+ option:checked{font-weight:600}
+ option::checkmark{content:"\E73E";order:1;margin-inline-start:auto;font:400 .75rem/1 var(--font-outlier);color:var(--color-accent)}
+}
+.chk{display:flex;gap:var(--space-sm);align-items:center;cursor:pointer;min-height:36px}
+input[type=checkbox]{appearance:none;flex:none;margin:0;width:46px;height:28px;border-radius:var(--radius-pill);background:var(--color-paper-3);box-shadow:inset 0 0 0 1px var(--color-edge);cursor:pointer;transition:background-color var(--dur-short) var(--ease-out)}
+input[type=checkbox]::before{content:"";display:block;width:20px;height:20px;margin:var(--space-2xs);border-radius:50%;background:var(--color-ink);transition:transform var(--dur-spring) var(--spring)}
+input[type=checkbox]:checked{background:var(--color-accent);box-shadow:none}
+input[type=checkbox]:checked::before{background:var(--color-accent-ink);transform:translateX(18px)}
+[dir=rtl] input[type=checkbox]:checked::before{transform:translateX(-18px)}
+input[type=checkbox]:active::before{transition-duration:var(--dur-micro)}
+
+/* düğmeler */
+.btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-xs);min-height:40px;padding:0 20px;border:0;border-radius:var(--radius-pill);background:var(--color-paper-3);font-size:var(--text-sm);font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer;transition:background-color var(--dur-micro) var(--ease-out),transform var(--dur-spring) var(--spring)}
+.btn.sm{min-height:36px;padding:0 var(--space-md)}
+.btn:hover:not(:disabled,.glass){background:color-mix(in oklab,var(--color-paper-3) 84%,var(--color-ink))}
+.btn:active:not(:disabled,.glass){transform:scale(1.03,.95);transition-duration:var(--dur-micro)}
+.btn.pri{background:var(--color-accent);color:var(--color-accent-ink);padding:0 28px}
+.btn.pri:hover:not(:disabled){background:color-mix(in oklab,var(--color-accent) 86%,var(--color-ink))}
+.btn.danger:not(.glass){color:var(--color-error)}
+.btn.glass{background:var(--glass-frost);transition:transform var(--dur-spring) var(--spring)}.lens .btn.glass{background:var(--glass-clear)}.solid .btn.glass{background:var(--glass-solid)}
+button:disabled{opacity:.55;cursor:not-allowed}
+
+/* ---------------------------------------------------------------- tuşlar (Switch'teki dizilim) */
+#grid{display:flex;flex-direction:column;gap:var(--key-gap);align-items:center;margin:auto 0;padding:var(--space-lg) 0 var(--space-md)}
+.row{display:flex;gap:var(--key-gap);justify-content:center}
+.key{width:var(--key);height:var(--key);border:0;border-radius:var(--radius-key);padding:0;position:relative;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--color-ink);
+ background:linear-gradient(var(--color-tile-2),var(--color-tile));box-shadow:inset 0 1px 0 var(--rim-mid),0 14px 26px -14px var(--shade-far);user-select:none;overflow:clip;overflow-clip-margin:12px;transition:transform var(--dur-spring) var(--spring)}
+.key:hover{background:linear-gradient(color-mix(in oklab,var(--color-tile-2) 88%,var(--color-ink)),var(--color-tile))}
+.key:active{transform:scale(.95);transition-duration:var(--dur-micro)}
+.key.sel{box-shadow:0 0 0 3px var(--color-paper),0 0 0 6px var(--color-accent),0 14px 26px -8px var(--shade-far)}
+.key.over{box-shadow:0 0 0 3px var(--color-paper),0 0 0 6px var(--color-success)}
+.key:focus-visible{outline-offset:8px}
+.key.back{background:var(--color-tile)}
+.key>img{width:58%;height:58%;object-fit:contain;pointer-events:none}.key.hasl>img{width:46%;height:46%}
+.key .n{font-size:calc(var(--key)*.23);font-weight:600;color:var(--color-ink-2);font-variant-numeric:tabular-nums}.key .n.w{font-size:calc(var(--key)*.18);color:var(--color-ink)}
+.key .g{font-size:calc(var(--key)*.3)}.key.hasl .g{font-size:calc(var(--key)*.25)}
+.key .l{font-size:var(--text-xs);margin-top:var(--space-2xs);max-width:88%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.key .lp{position:absolute;top:8px;inset-inline-end:10px;font-size:var(--text-xs);line-height:1.2;color:var(--color-ink-2)}
+.fold{width:70%;aspect-ratio:1;border-radius:calc(var(--radius-key) - var(--key)*.07);background:color-mix(in oklab,var(--color-ink) 13%,transparent);display:flex;flex-wrap:wrap;gap:var(--space-2xs);padding:var(--space-xs);justify-content:center;align-content:center;--w:calc((100% - 8.5px)/3)}
+.fold.f2{gap:var(--space-xs);--w:calc((100% - 8.5px)/2)}
+.fold img,.fold i{width:var(--w);height:auto;aspect-ratio:1;border-radius:5px;object-fit:contain;display:flex;align-items:center;justify-content:center;font-size:.6875rem;font-weight:600;font-style:normal;color:var(--color-on-key)}
 img.mono{filter:grayscale(1) contrast(1.1) brightness(1.15)}
-.key .n{font-size:32px;font-weight:700;color:#ffffff66;position:relative;z-index:1}
-.key .g{font-size:34px;position:relative;z-index:1}
-.key .l{position:relative;z-index:1;font-size:12px;color:#ddd;margin-top:4px;max-width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fold{position:relative;z-index:1;width:74%;aspect-ratio:1;border-radius:20px;background:#ffffff26;border:1px solid #ffffff30;display:grid;
- grid-template-columns:repeat(3,1fr);gap:4px;padding:8px;align-content:center}
-.fold img,.fold i{width:100%;aspect-ratio:1;border-radius:6px;object-fit:contain;background:#1e1e26;display:block}
-.fold i{background-clip:content-box;padding:4px}
-.key .lp{position:absolute;top:8px;right:10px;z-index:2;font-size:11px;color:#9ab;background:#0006;border-radius:6px;padding:1px 5px}
-.pv{width:84px;height:84px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden;
- border:1px dashed #4a4a52;cursor:pointer;color:#777;font-size:12px;text-align:center;background:linear-gradient(160deg,#32323a,#1c1c22)}
-.pv img{width:80%;height:80%;object-fit:contain}
-.tools{display:flex;gap:14px;align-items:center;justify-content:center;margin:20px 0 10px;color:#8e8e93;font-size:13px;flex-wrap:wrap}
-button:disabled{opacity:.35;cursor:default}
-.btn{background:#2e2e33;border:1px solid #3c3c43;color:#eee;border-radius:9px;padding:8px 14px;cursor:pointer;font-size:13px}
-.btn:hover:not(:disabled){background:#3a3a40}.btn.danger{color:#ff7b7b}.btn.pri{background:#1db954;border-color:#1db954;color:#000;font-weight:600}
-.btn.sm{padding:5px 10px;font-size:12px}
-#msg{color:#1db954;min-width:90px}
-aside{width:420px;flex:none;background:#242426;border-left:1px solid #111;overflow:auto;padding:22px 22px 30px}
-aside h2{font-size:17px;margin:0 0 18px}
-.hint{color:#8e8e93;font-size:14px;margin-top:40px;text-align:center;line-height:1.6}
-.note{color:#8e8e93;font-size:12.5px;line-height:1.5;margin-top:6px}
-.sec{margin-bottom:20px}
-.sec>label,.lab{display:block;font-size:12px;color:#8e8e93;margin-bottom:8px;text-transform:uppercase;letter-spacing:.6px}
-input,select{background:#2e2e33;border:1px solid #3c3c43;color:#eee;border-radius:9px;padding:9px 11px;font-size:14px;width:100%;outline:none}
-input:focus,select:focus{border-color:#5b8cff}
-input[type=checkbox]{width:auto}
-.iconbox{display:flex;gap:14px;align-items:center}
-.btns{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
-.two{display:flex;gap:10px;align-items:center}
-.chk{display:flex;gap:7px;align-items:center;cursor:pointer;font-size:13px;color:#ccc;white-space:nowrap}
-.applist{max-height:200px;overflow:auto;margin-top:8px;border:1px solid #3c3c43;border-radius:9px;background:#2a2a2e}
-.applist div{padding:8px 12px;font-size:14px;cursor:pointer;border-bottom:1px solid #333339;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.applist div:hover{background:#3a3a42}.applist div.on{background:#2f4a86}
-.picked{font-size:13px;color:#8e8e93;margin-top:8px;word-break:break-all}
-.sub2{margin-top:10px}
-.foot{display:flex;gap:10px;margin-top:8px}
-.presets{margin:14px 0 4px}.plabel{font-size:12px;color:#8e8e93;margin-bottom:8px}
-#presets{display:flex;flex-wrap:wrap;gap:8px}
-.chip{display:flex;align-items:center;gap:8px;background:#2a2a2e;border:1px solid #3c3c43;border-radius:12px;padding:6px 12px 6px 6px;
- cursor:pointer;font-size:13px;color:#eee}.chip:hover{background:#3a3a42}.chip.off{opacity:.4;pointer-events:none}
-.chip img{width:30px;height:30px;border-radius:8px}.chip.t{padding:6px 12px}.chip.on{background:#2f4a86;border-color:#5b8cff}
-.step{border:1px solid #3c3c43;border-radius:11px;padding:10px;margin-bottom:10px;background:#28282c}
-.step .two{margin-bottom:8px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;margin-top:22px}
-.card{background:#242426;border:1px solid #333339;border-radius:14px;padding:16px 18px}
-.card h3{margin:0 0 12px;font-size:15px}
-.stat{font-size:13px;margin:6px 0}.ok{color:#1db954}.bad{color:#ff8a8a}
-.fld{margin-bottom:10px}
-details summary{cursor:pointer;color:#8e8e93;font-size:13px;margin:10px 0}
+.under{display:flex;gap:var(--space-md);align-items:center;justify-content:center;font-size:var(--text-sm);margin-bottom:var(--space-md);font-variant-numeric:tabular-nums}
+#preBox{width:min(100%,620px)}
+summary{cursor:pointer;font-size:var(--text-sm);font-weight:600;list-style:none;display:flex;align-items:center;gap:var(--space-xs)}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"\E70D";font:400 .75rem/1 var(--font-outlier);margin-inline-start:auto;transition:transform var(--dur-short) var(--ease-out)}
+details[open]>summary::after{transform:rotate(180deg)}
+#preBox>summary{min-height:44px;padding:0 var(--sheet-pad);border-radius:inherit}
+#preBox>:not(summary){margin-inline:var(--sheet-pad)}#preBox .note{margin-bottom:var(--space-xs)}
+#presets{display:flex;flex-wrap:wrap;gap:var(--space-xs);padding-bottom:var(--sheet-pad)}
+.chip{display:flex;align-items:center;gap:var(--space-xs);min-height:36px;background:var(--color-paper-2);border:0;border-radius:var(--radius-pill);padding:0 var(--space-md) 0 var(--space-2xs);cursor:pointer;font-size:var(--text-sm);text-align:start}
+.chip:hover:not(:disabled){background:var(--color-paper-3)}.chip img{width:28px;height:28px}.chip.t{padding:0 var(--space-md)}.chip .ic{font-size:.6875rem}
+.chip.on{background:var(--color-accent);color:var(--color-accent-ink);font-weight:600}
+
+/* ---------------------------------------------------------------- sağ düzenleyici */
+aside{width:376px;position:sticky;top:var(--top);height:calc(100dvh - var(--top) - var(--edge-gap));overflow:auto;padding:var(--sheet-pad)}
+aside h2{font-size:var(--text-lg);margin-bottom:var(--space-md)}
+.hint{color:var(--color-ink-2);margin-top:var(--space-xl);text-align:center}
+.sec{margin-bottom:var(--space-lg)}
+.pv{width:72px;height:72px;border-radius:17px;display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden;border:1px dashed var(--color-edge);cursor:pointer;color:var(--color-ink-2);font-size:var(--text-xs);line-height:1.3;text-align:center;background:var(--color-paper-2);padding:var(--space-2xs)}
+[dir=rtl] .flip{transform:scaleX(-1)}
+.pv:hover{background:var(--color-paper-3)}.pv img{width:100%;height:100%;object-fit:contain}
+.applist{max-height:230px;overflow:auto;margin-top:var(--space-xs);border-radius:var(--radius-in);background:var(--color-paper-2);padding:var(--space-2xs)}
+.applist div{unicode-bidi:plaintext;padding:var(--space-xs) var(--space-sm);border-radius:8px;cursor:pointer;font-size:var(--text-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.applist div:hover{background:var(--color-paper-3)}.applist div.on{background:var(--color-accent);color:var(--color-accent-ink);font-weight:600}
+.picked{font-size:var(--text-sm);color:var(--color-ink-2);margin-top:var(--space-xs);word-break:break-all}
+.sub2{margin-top:var(--space-sm)}.foot{display:flex;gap:var(--space-xs);margin-top:var(--space-lg)}
+.more{border-top:1px solid var(--color-rule)}.more>summary{min-height:48px}.more .sec:first-of-type{margin-top:var(--space-2xs)}
+.step{border-top:1px solid var(--color-rule);padding:var(--space-sm) 0}.step .two{margin-bottom:var(--space-xs)}
+
+/* ---------------------------------------------------------------- görünüm */
+.themes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-md);margin-top:var(--space-md)}
+.themeopt{display:block;padding:0;border:0;background:none;text-align:start;cursor:pointer;border-radius:18px;font-size:var(--text-sm);font-weight:600}
+.themeopt canvas{display:block;width:100%;aspect-ratio:16/9;border-radius:18px;margin-bottom:var(--space-xs)}
+.themeopt.on canvas{box-shadow:0 0 0 3px var(--color-paper),0 0 0 6px var(--color-accent)}
+.themeopt:hover:not(.on) canvas{box-shadow:0 0 0 2px var(--color-edge)}
+.themeopt:focus-visible{outline-offset:8px}
+#wprev{aspect-ratio:16/9;max-width:420px;border-radius:18px;background:var(--color-paper-2) center/cover no-repeat;margin-bottom:var(--space-md)}
+#nowp{font-size:var(--text-lg);font-weight:600;font-family:var(--font-display);overflow-wrap:anywhere}
+.playing{margin-top:var(--space-lg);border-top:1px solid var(--color-rule);padding-top:var(--space-md)}
+#glassAsk{position:fixed;z-index:var(--z-note);inset-inline:0;bottom:var(--edge-gap);margin:0 auto;width:fit-content;max-width:calc(100% - 32px);display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs) var(--space-md);background:var(--color-paper);border-radius:var(--radius-sheet);padding:var(--space-sm) var(--space-sm) var(--space-sm) var(--space-lg);font-size:var(--text-sm);box-shadow:0 0 0 1px var(--color-rule),0 24px 60px -20px var(--shade-far)}
+
+@media (min-width:760px){:root:has(#crumb:not(:empty)),:root:has(#pgedit:not([hidden])){--key:clamp(80px,13dvh,164px)}}   /* üstte ek satır varken tuşlar yine sığar */
+/* ---------------------------------------------------------------- dar pencere: sekmeler alta iner */
+@media (max-width:999px){
+ header{grid-template-columns:minmax(0,1fr) auto}
+ #nav{position:fixed;inset-inline:0;bottom:var(--edge-gap);margin:0 auto;width:fit-content;max-width:calc(100% - 32px);--bar:56px}
+ #nav .it{flex-direction:column;justify-content:center;gap:var(--space-2xs);font-size:var(--text-xs);padding:0 var(--space-md)}#nav .it .ic{font-size:1.125rem}
+ #app{padding-bottom:calc(var(--edge-gap)*2 + 56px)}
+ aside{width:330px;height:calc(100dvh - var(--top) - var(--edge-gap)*2 - 56px)}
+ #s-keys.on{min-height:calc(100dvh - var(--top) - var(--edge-gap)*2 - 56px)}
+ #glassAsk{bottom:calc(var(--edge-gap)*2 + 56px)}
+}
+@media (max-width:759px){
+ #app{grid-template-columns:minmax(0,1fr);gap:var(--space-md)}
+ aside{position:static;width:auto;height:auto;overflow:visible}
+ #s-keys.on{min-height:0}
+ #grid{margin:0}
+}
+@media (max-width:480px){
+ :root{--key:min(27vw,120px);--sheet-pad:18px}
+ #nav .it{padding:0 var(--space-sm)}
+ #brand{padding-inline:var(--space-md);gap:var(--space-xs)}#lang{padding:0 var(--space-sm)}
+ input:not([type=checkbox],[type=color],[type=file]),select{font-size:1rem}#lang{font-size:var(--text-sm)}
+}
+.still :is(*,*::before,*::after){animation-duration:.01ms!important;transition-duration:.01ms!important}.still :is(.glass,.btn,.key){transform:none!important}
+@media (prefers-reduced-motion:reduce){:root:not(.move) *,:root:not(.move) *::before,:root:not(.move) *::after{animation-duration:.01ms!important;transition-duration:.01ms!important}:root:not(.move) :is(.glass,.btn,.key){transform:none!important}}
+@media (forced-colors:active){.glass,.box,aside,#preBox,.key{border:1px solid}.drop{display:none}.it.on{outline:2px solid;outline-offset:-3px}}
 </style>
-<div class="titlebar">DECKLY<div id="langsw"><span data-l="tr" onclick="setLang('tr')">TR</span><span data-l="en" onclick="setLang('en')">EN</span><span data-l="de" onclick="setLang('de')">DE</span><span data-l="pt" onclick="setLang('pt')">PT</span><span data-l="br" onclick="setLang('br')">PT-BR</span><span data-l="fr" onclick="setLang('fr')">FR</span><span data-l="ja" onclick="setLang('ja')">JA</span><span data-l="ar" onclick="setLang('ar')">AR</span></div></div>
+<script>
+// Cam: Chromium'da SVG mercek, digerlerinde buzlu yedek; Windows saydamligi kapatmissa duz (kullanici elle acabilir)
+const LOW=matchMedia('(prefers-reduced-transparency: reduce)'),STILL=matchMedia('(prefers-reduced-motion: reduce)'),NIGHT=matchMedia('(prefers-color-scheme: dark)');
+function glassPref(){try{return localStorage.getItem('deckly.glass')}catch(e){return null}}
+function glassMode(){
+ const p=glassPref(),on=p?p==='on':!LOW.matches,chromium=(navigator.userAgentData?.brands||[]).some(b=>b.brand==='Chromium');
+ const m=!on?'solid':chromium?'lens':'frost',c=document.documentElement.classList;c.remove('solid','lens','frost');c.add('js',m);return m;
+}
+glassMode();
+// Hareketler: Windows'ta animasyonlar kapaliysa kapali gelir; panelden ayrica acilip kapatilabilir
+function motionPref(){try{return localStorage.getItem('deckly.motion')}catch(e){return null}}
+function still(){const p=motionPref(),s=p?p==='off':STILL.matches,c=document.documentElement.classList;c.toggle('still',s);c.toggle('move',!s);return s}
+still();
+</script>
+<canvas class="scene" id="scene" aria-hidden="true"></canvas><canvas class="scene off" id="scene2" aria-hidden="true"></canvas><canvas class="fade" id="fade" aria-hidden="true"></canvas>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs id="lenses"></defs></svg>
+<header>
+ <div class="glass" id="brand"><b>Deckly</b><span id="stat">Switch bekleniyor</span><span id="msg" role="status"></span></div>
+ <nav class="glass seg" id="nav"><div class="scroll"><div class="rel"><div class="list">
+  <button class="it" type="button" data-s="keys"><span class="ic" aria-hidden="true">&#xE80A;</span>Tuşlar</button><button class="it" type="button" data-s="look"><span class="ic" aria-hidden="true">&#xE790;</span>Görünüm</button><button class="it" type="button" data-s="media"><span class="ic" aria-hidden="true">&#xE8D6;</span>Medya</button><button class="it" type="button" data-s="note"><span class="ic" aria-hidden="true">&#xEA8F;</span>Bildirimler</button><button class="it" type="button" data-s="obs"><span class="ic" aria-hidden="true">&#xE714;</span>OBS</button>
+ </div></div></div></nav>
+ <div class="glass" id="langbox"><select id="lang" aria-label="Language" onchange="setLang(this.value)"><option value="tr">Türkçe</option><option value="en">English</option><option value="de">Deutsch</option><option value="pt">Português</option><option value="br">Português (Brasil)</option><option value="fr">Français</option><option value="ja">日本語</option><option value="ar">العربية</option></select></div>
+</header>
 <div id="app">
  <main>
-  <h1>Deckly</h1>
-  <p class="sub">Switch ekranının önizlemesi. Tuşu seçip sağdan ayarlayın, sürükleyerek yerini değiştirin. Birden fazla sayfa için "+ Sayfa" ekleyin: Switch'te ekranı sağa/sola kaydırınca sayfa değişir (sıra aşağıdaki sekmelerdeki gibidir).</p>
-  <div class="tabs" id="tabs"></div>
-  <div id="grid"></div>
-  <div class="tools">
-   <button class="btn" id="addb" onclick="addKey()">+ Tuş ekle</button><span id="cnt"></span>
-   <label class="chk"><input type="checkbox" id="mono" onchange="setMono(this.checked)">Siyah-beyaz simgeler</label><span id="msg"></span>
-  </div>
-  <div class="presets"><div class="plabel">Hazır kısayollar (tıklayınca bu sayfaya tuş olarak eklenir)</div><div id="presets"></div></div>
-  <div class="cards">
-   <div class="card"><h3>OBS bağlantısı</h3>
-    <div class="note" style="margin:0 0 12px">OBS'te: Araçlar &gt; WebSocket Sunucu Ayarları &gt; "WebSocket sunucusunu etkinleştir". Şifre koyduysanız aşağıya yazın.</div>
-    <div class="two fld"><input id="oh" placeholder="Adres (127.0.0.1)" oninput="setObs()"><input id="op" placeholder="Port (4455)" style="width:110px" oninput="setObs()"></div>
-    <div class="fld"><input id="opw" type="password" placeholder="Şifre (yoksa boş bırakın)" oninput="setObs()"></div>
-    <div class="stat" id="ost">…</div>
-    <button class="btn sm" onclick="refreshObs()">Bağlantıyı dene</button></div>
-   <div class="card"><h3>Bildirimler</h3>
-    <label class="chk" style="margin-bottom:10px"><input type="checkbox" id="ne" onchange="setNotify()">Bilgisayar bildirimlerini Switch'te kısa göster</label>
-    <div class="lab">Gösterilecek uygulamalar (boşsa hepsi)</div>
-    <div id="nsel" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px"></div>
-    <div class="lab">Son bildirim gelen uygulamalar</div>
-    <div id="nsrc" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px"></div>
-    <div class="two"><input id="nadd" placeholder="Uygulama adı yaz (örn: discord)" onkeydown="if(event.key==='Enter')addNotifyApp()">
-     <button class="btn sm" onclick="addNotifyApp()">Ekle</button></div>
-    <div class="foot"><button class="btn sm" onclick="notifyTest()">Deneme bildirimi gönder</button></div></div>
-   <div class="card"><h3>Tema</h3>
-    <div class="note" style="margin:0 0 12px">Switch ekranının renkleri ve hareketli arka plan efekti. Duvar kağıdından bağımsızdır.</div>
-    <div class="themes" id="themes"></div></div>
-   <div class="card"><h3>Duvar kağıdı</h3>
-    <div class="note" style="margin:0 0 12px">Switch ekranının arka planı. Resim ortadan kırpılarak 480×270 olarak gönderilir.</div>
-    <div id="wprev" style="width:100%;aspect-ratio:16/9;border-radius:10px;background:#0b0b10 center/cover no-repeat;border:1px solid #2a2a36;margin-bottom:10px"></div>
-    <div class="two"><button class="btn sm" onclick="document.getElementById('wfile').click()">Resim seç ve yükle</button><button class="btn sm" onclick="clearWallpaper()">Kaldır</button></div>
-    <div class="stat" id="wst"></div></div>
-  </div>
+  <section class="sect" id="s-keys">
+   <div class="head"><h2>Tuşlar</h2><p class="sub">Bir tuşa tıklayıp sağdan ayarlayın. Yerini değiştirmek için sürükleyin.</p></div>
+   <div class="glass seg"><div class="scroll"><div class="rel"><div class="list" id="tabs"></div></div></div></div>
+   <div class="wrap" id="pgedit" hidden></div>
+   <div id="crumb"></div>
+   <div id="grid"></div>
+   <div class="under"><button class="btn glass" id="addb" type="button" onclick="addKey()">+ Tuş ekle</button><span id="cnt"></span></div>
+   <details id="preBox"><summary>Hazır tuşlar</summary><p class="note">Tıklayınca buraya eklenir.</p><div id="presets"></div></details>
+  </section>
+  <section class="sect" id="s-look">
+   <div class="head"><h2>Görünüm</h2><p class="sub">Switch ekranının görünüşü.</p></div>
+   <div class="sheets"><div class="col">
+    <div class="box"><h3>Tema</h3><p class="note">Renkler ve hareketli arka plan.</p><div class="themes" id="themes"></div></div>
+    <div class="box" id="swGlassBox" hidden><h3>Switch'te cam tasarım</h3><p class="note">Tuşlar, ses çubukları ve şarkı kartı cam gibi görünür. Kapatınca eski tasarım gelir.</p><label class="chk"><input type="checkbox" id="swGlass" onchange="cfg.glass=this.checked;drawThemes(true);queueSave()"><span>Cam tasarımı kullan</span></label></div>
+    <div class="box"><h3>Duvar kağıdı</h3><p class="note">Resim ortadan kırpılıp ekrana sığdırılır.</p>
+     <div id="wprev"></div>
+     <div class="wrap"><button class="btn" type="button" onclick="document.getElementById('wfile').click()">Resim seç ve yükle</button><button class="btn" type="button" onclick="clearWallpaper()">Kaldır</button><span class="stat" id="wst" role="status"></span></div></div>
+   </div><div class="col">
+    <div class="box"><h3>Gece ekranı</h3><p class="note">Switch'e bir süre dokunulmazsa ekran kararır; yalnızca saat, tarih, pil ve çalan parça kalır. Dokununca geri gelir. Hemen açmak için Switch'te − tuşuna basın.</p>
+     <div class="two"><select id="sleep" aria-label="Gece ekranı" onchange="cfg.sleep=+this.value;queueSave()"></select><button class="btn" type="button" onclick="nightNow()">Şimdi aç</button></div>
+     <div class="stat" id="nst"></div></div>
+    <div class="box"><h3>Simgeler</h3><label class="chk"><input type="checkbox" id="mono" onchange="setMono(this.checked)"><span>Siyah-beyaz simgeler</span></label></div>
+    <div class="box"><h3>Panelde cam efekti</h3><p class="note">Bu paneldeki düğmeler arkadaki resmi mercek gibi büker.</p><label class="chk"><input type="checkbox" id="glassOn" onchange="setGlass(this.checked)"><span>Düğmeleri cam yap</span></label><label class="chk"><input type="checkbox" id="moveOn" onchange="setMotion(this.checked)"><span>Hareketler</span></label></div>
+   </div></div>
+  </section>
+  <section class="sect" id="s-media">
+   <div class="head"><h2>Medya</h2><p class="sub">Switch'teki "şu an çalan" kartı.</p></div>
+   <div class="box"><h3>Hangi uygulama gösterilsin?</h3>
+    <p class="note">Otomatik: Spotify, tarayıcıdaki videolar ve diğer oynatıcılar. Önceki, sonraki ve ileri sarma, uygulama destekliyorsa çalışır.</p>
+    <select id="media" aria-label="Medya" onchange="cfg.media=this.value;queueSave()"><option value="auto">Otomatik (çalan uygulama)</option><option value="spotify">Yalnızca Spotify</option></select>
+    <div class="playing"><span class="lab">Şu an çalan</span><span id="nowp">Bir şey çalmıyor</span></div></div>
+  </section>
+  <section class="sect" id="s-note">
+   <div class="head"><h2>Bildirimler</h2><p class="sub">Bilgisayar bildirimleri Switch'in üstünde kısa süre görünür.</p></div>
+   <div class="box">
+    <label class="chk fld"><input type="checkbox" id="ne" onchange="setNotify()"><span>Bilgisayar bildirimlerini Switch'te kısa göster</span></label>
+    <span class="lab">Gösterilecek uygulamalar (boşsa hepsi)</span><div class="wrap fld" id="nsel"></div>
+    <span class="lab">Son bildirim gelen uygulamalar</span><div class="wrap fld" id="nsrc"></div>
+    <div class="two fld"><input id="nadd" placeholder="Uygulama adı yaz (örn: discord)" onkeydown="if(event.key==='Enter')addNotifyApp()"><button class="btn" type="button" onclick="addNotifyApp()">Ekle</button></div>
+    <button class="btn" type="button" onclick="notifyTest()">Deneme bildirimi gönder</button></div>
+  </section>
+  <section class="sect" id="s-obs">
+   <div class="head"><h2>OBS</h2><p class="sub">OBS tuşları kullanacaksanız bağlantıyı burada kurun.</p></div>
+   <div class="box"><p class="note">OBS'te: Araçlar &gt; WebSocket Sunucu Ayarları &gt; "WebSocket sunucusunu etkinleştir". Şifre koyduysanız aşağıya yazın.</p>
+    <div class="two fld"><input id="oh" class="grow" placeholder="Adres (127.0.0.1)" oninput="setObs()"><input id="op" placeholder="Port (4455)" style="flex:0 0 120px" oninput="setObs()"></div>
+    <div class="fld"><input id="opw" type="password" autocomplete="off" placeholder="Şifre (yoksa boş bırakın)" oninput="setObs()"></div>
+    <button class="btn" type="button" onclick="refreshObs()">Bağlantıyı dene</button><div class="stat" id="ost">…</div></div>
+  </section>
  </main>
  <aside id="panel"></aside>
 </div>
+<div id="glassAsk" hidden><span>Windows'ta görsel efektler kapalı. Bu yüzden panel camsız ve hareketsiz açıldı.</span><span class="wrap"><button class="btn sm pri" type="button" onclick="setGlass(true);setMotion(true)">Cam ve hareketleri aç</button><button class="btn sm" type="button" onclick="setGlass(false);setMotion(false)">Böyle kalsın</button></span></div>
 <input type="file" id="file" accept="image/*" hidden>
 <input type="file" id="wfile" accept="image/*" hidden onchange="uploadWallpaper(this)">
 <script>
 const H={'X-SD':'1','Content-Type':'application/json'};
-const T={hotkey:'Klavye kısayolu',app:'Uygulama aç',url:'Web adresi aç',run:'Komut çalıştır',write:'Metin yaz',action:'Yerleşik eylem',
- appvol:'Uygulama sesi',obs:'OBS',seq:'Eylem dizisi (sırayla)',widget:'Sistem göstergesi'};
-const NOLONG=['widget'],INSEQ=Object.keys(T).filter(k=>!['seq','folder','widget'].includes(k));
+const $=id=>document.getElementById(id);
+const T={hotkey:'Klavye kısayolu',app:'Uygulama aç',url:'Web adresi aç',write:'Metin yaz',folder:'Klasör',action:'Yerleşik eylem',
+ appvol:'Uygulama sesi',seq:'Eylem dizisi (sırayla)',obs:'OBS',widget:'Sistem göstergesi',run:'Komut çalıştır'};
+const INSEQ=Object.keys(T).filter(k=>!['seq','folder','widget'].includes(k)),INLONG=Object.keys(T).filter(k=>!['folder','widget'].includes(k));
 const WID={cpu:'İşlemci (CPU) yükü',ram:'Bellek (RAM) kullanımı',gpu:'Ekran kartı (GPU) yükü ve sıcaklığı',net:'Ağ hızı (indirme / yükleme)',batt:'Pil durumu'};
 const OBSK={record:'Kaydı başlat / durdur',stream:'Yayını başlat / durdur',pause:'Kaydı duraklat / sürdür',replay:'Tekrar tamponunu kaydet',scene:'Sahneye geç',mute:'Mikrofon/giriş sustur / aç'};
 const AVM={mute:'Sustur / sesi aç',up:'Sesi artır (%10)',down:'Sesi azalt (%10)'};
-const GL={seq:'⚡',obs:'🎬',appvol:'🔊',widget:'📊'};
-const ROWS=[0,1,1,1,2,2,2,3,3,3], COLS=[0,1,2,3,2,3,3,3,3,3];
+const GL={seq:'\uE945',obs:'\uE714',appvol:'\uE767',folder:'\uE8B7'};   // Segoe Fluent Icons
+const IC=(c,x='')=>`<span class="ic ${x}" aria-hidden="true">${c}</span>`;
+const COLS=[0,1,2,3,2,3,3,3,3,3];
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
-let data=[],pages=[],cp=-1,apps=[],sel=0,saveT=null,drag=-1,mono=false,presets=[],actions={},cfg={obs:{},notify:{enabled:true,apps:[]}};
-let lang='tr',actionsMap={};
+let data=[],pages=[],folders=[],cp=-1,cf=null,apps=null,sel=0,saveT=null,drag=-1,mono=false,presets=[],actions={},cfg={obs:{},notify:{enabled:true,apps:[]}};
+let lang='tr',actionsMap={},sec='keys',ready=false,pgEdit=false;
 const plabel=p=>p['label_'+lang]||p.label;
 let obsInfo={connected:false,scenes:[],inputs:[]},audioApps=[],nsrc=[];
-const cur=()=>cp<0?data:pages[cp].macros;
-const maxN=()=>9;
+const folderOf=id=>folders.find(f=>f.id===id);
+const pageMacros=()=>cp<0?data:pages[cp].macros;
+const cur=()=>cf?folderOf(cf).macros:pageMacros();
+const maxN=()=>cf?8:9;     // klasörde 9. yer "Geri" tuşunun
 const E=(h)=>{const d=document.createElement('div');d.innerHTML=h;return d.firstElementChild};
+const getJ=async u=>{const r=await fetch(u);if(!r.ok)throw new Error('http '+r.status);return r.json()};
+
+// ---------------------------------------------------------------- son görünüm: bu bilgisayarın tarayıcısında saklanır
+function keepView(){if(!ready)return;try{localStorage.setItem('deckly.view',JSON.stringify({sec,page:cp<0?null:pages[cp].id,folder:cf,sel,pre:$('preBox').open}))}catch(e){}}
+function restoreView(){
+ let v={};try{v=JSON.parse(localStorage.getItem('deckly.view'))||{}}catch(e){}
+ if($('s-'+v.sec))sec=v.sec;
+ cp=pages.findIndex(p=>p.id===v.page);
+ cf=v.folder&&folderOf(v.folder)&&pageMacros().some(m=>m.type==='folder'&&m.value===v.folder)?v.folder:null;
+ sel=Math.max(0,Math.min(Number(v.sel)||0,cur().length-1));$('preBox').open=!!v.pre;
+}
+function showSec(s){sec=s;document.querySelectorAll('.sect').forEach(x=>x.classList.toggle('on',x.id==='s-'+s));
+ document.querySelectorAll('#nav button').forEach(b=>{b.classList.toggle('on',b.dataset.s===s);if(b.dataset.s===s)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ seg(document.querySelector('#nav .list'));$('panel').hidden=s!=='keys';syncGlass();keepView()}
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{if(sec===b.dataset.s)return;showSec(b.dataset.s);$('app').scrollTop=0});
+$('preBox').addEventListener('toggle',keepView);
+['dragover','drop'].forEach(t=>addEventListener(t,e=>e.preventDefault()));   // bırakılan dosya panelin yerini almasın
 
 // Tema: renk paleti + hareketli arka plan efekti (Switch cizer); secim sunucuya kaydedilir
-const THEME_LIST=[[0,'Varsayılan','linear-gradient(160deg,#2c2c3c,#0a0a0e)'],
- [1,'Neon Sahil','linear-gradient(180deg,#1e0842 0%,#96226a 55%,#ff8c46 100%)'],
- [2,'Aurora (Kuzey ışıkları)','linear-gradient(160deg,#040a1c 0%,#1ec8a0 55%,#7a5cff 100%)'],
- [3,'Yılbaşı','linear-gradient(160deg,#060e2e 0%,#2a4a9a 60%,#c83246 100%)']];
-function drawThemes(){
- const box=document.getElementById('themes');if(!box)return;
- const cur=Number(cfg.theme)||0;
- box.innerHTML=THEME_LIST.map(([id,name,g])=>`<div class="themeopt ${id===cur?'on':''}" data-id="${id}" style="background:${g}">${name}</div>`).join('');
- box.querySelectorAll('.themeopt').forEach(d=>d.onclick=()=>{cfg.theme=Number(d.dataset.id);drawThemes();queueSave()});
+const THEME_LIST=[[0,'Varsayılan'],[1,'Neon Sahil'],[2,'Aurora (Kuzey ışıkları)'],[3,'Yılbaşı']];
+function drawThemes(redraw){
+ const box=$('themes'),c=Number(cfg.theme)||0;
+ if(redraw)box.querySelectorAll('canvas').forEach(v=>mini(v,+v.parentNode.dataset.id));
+ if(!box.children.length){
+  box.innerHTML=THEME_LIST.map(([id,name])=>`<button class="themeopt" type="button" data-id="${id}"><canvas aria-hidden="true"></canvas><span>${name}</span></button>`).join('');
+  box.querySelectorAll('.themeopt').forEach(d=>{mini(d.firstChild,+d.dataset.id);
+   d.onclick=()=>{cfg.theme=Number(d.dataset.id);drawThemes();if(!wall)drawScene(true);else document.documentElement.dataset.scene=cfg.theme;queueSave()}});
+ }
+ box.querySelectorAll('.themeopt').forEach(d=>{const on=+d.dataset.id===c;d.classList.toggle('on',on);d.setAttribute('aria-pressed',on)});
 }
 // Duvar kagidi: resim panelden yuklenir, sunucu 480x270'e kirpar ve Switch'e gonderir
-function showWallpaper(has){
- document.getElementById('wprev').style.backgroundImage=has?`url(/wallpaper.png?t=${Date.now()})`:'none';
-}
-function wstat(t){const s=document.getElementById('wst');s.textContent=t;setTimeout(()=>{if(s.textContent===t)s.textContent=''},3500)}
+function showWallpaper(has){const u=has?'/wallpaper.png?t='+Date.now():'';$('wprev').hidden=!has;$('wprev').style.backgroundImage=has?`url(${u})`:'none';setWall(u)}
+function wstat(t){const s=$('wst');s.textContent=t;setTimeout(()=>{if(s.textContent)s.textContent=''},3500)}
 function uploadWallpaper(inp){
  const f=inp.files&&inp.files[0];inp.value='';
  if(!f)return;
@@ -178,91 +431,122 @@ async function clearWallpaper(){
  catch(e){wstat('Resim kaydedilemedi.')}
 }
 async function load(){
- const j=await (await fetch('/api/macros')).json();
- data=j.macros;pages=j.pages||[];mono=j.mono===true;cfg=j.settings||cfg;
- document.getElementById('mono').checked=mono;
- try{apps=await (await fetch('/api/apps')).json()}catch(e){}
- try{const pj=await (await fetch('/api/presets')).json();presets=pj.presets;actions=pj.actions;actionsMap={en:pj.actions_en,de:pj.actions_de,pt:pj.actions_pt,br:pj.actions_br,fr:pj.actions_fr,ja:pj.actions_ja,ar:pj.actions_ar}}catch(e){}
+ const j=await getJ('/api/macros');
+ data=j.macros;pages=j.pages||[];folders=j.folders||[];mono=j.mono===true;cfg=j.settings||cfg;
+ $('mono').checked=mono;
  if(!cfg.lang){   // ilk acilis: tarayici diline gore sec (yoksa Ingilizce)
   const n=(navigator.language||'en').toLowerCase();
-  cfg.lang=n.startsWith('tr')?'tr':n.startsWith('de')?'de':n==='pt-br'||n.startsWith('pt-br')?'br':n.startsWith('pt')?'pt':n.startsWith('fr')?'fr':n.startsWith('ja')?'ja':n.startsWith('ar')?'ar':'en';
+  cfg.lang=n.startsWith('tr')?'tr':n.startsWith('de')?'de':n.startsWith('pt-br')?'br':n.startsWith('pt')?'pt':n.startsWith('fr')?'fr':n.startsWith('ja')?'ja':n.startsWith('ar')?'ar':'en';
   queueSave();
  }
- lang=['tr','en','de','pt','br','fr','ja','ar'].includes(cfg.lang)?cfg.lang:'en';
- try{audioApps=await (await fetch('/api/audioapps')).json()}catch(e){}
- try{nsrc=await (await fetch('/api/notify/sources')).json()}catch(e){}
- try{const wr=await fetch('/api/wallpaper');if(!wr.ok)throw new Error('http '+wr.status);showWallpaper((await wr.json()).has);
-  const ws=document.getElementById('wst');if(ws.dataset.err){ws.textContent='';delete ws.dataset.err}}
- catch(e){const ws=document.getElementById('wst');ws.textContent='Duvar kağıdı durumu alınamadı: sunucu güncel değil. PC sunucusunu yeniden başlatın.';ws.dataset.err='1'}
- drawThemes();
- draw();drawSettings();refreshObs(true);
+ lang=DICT[cfg.lang]||cfg.lang==='tr'?cfg.lang:'en';
+ // Tuslar hemen cizilir; agir listeler (uygulamalar, hazir tuslar, OBS) arkadan gelir
+ restoreView();ready=true;
+ drawScene();showSec(sec);drawThemes();draw();drawSettings();pollStatus();
+ const later=(u,fn)=>getJ(u).then(fn).catch(()=>{});
+ later('/api/presets',pj=>{presets=pj.presets;actions=pj.actions;actionsMap={en:pj.actions_en,de:pj.actions_de,pt:pj.actions_pt,br:pj.actions_br,fr:pj.actions_fr,ja:pj.actions_ja,ar:pj.actions_ar};
+  drawPresets();if(uses('action'))drawPanel()});
+ getJ('/api/apps').catch(()=>[]).then(a=>{apps=a;if(uses('app'))drawPanel()});
+ later('/api/audioapps',a=>{audioApps=a;if(uses('appvol'))drawPanel()});
+ later('/api/notify/sources',a=>{nsrc=a;drawNotify()});
+ later('/api/wallpaper',w=>showWallpaper(w.has));
+ refreshObs(true);
 }
-function draw(){drawTabs();drawGrid();drawPanel();drawPresets()}
+// secili tus bu turu kullaniyor mu (gec gelen liste icin duzenleyici yenilenir; yazi yazilirken dokunulmaz)
+function uses(t){const m=cur()[sel],a=document.activeElement;if(a&&a.tagName==='INPUT'&&$('panel').contains(a))return false;
+ return m&&(m.type===t||m.long_type===t||m.type==='seq'||m.long_type==='seq')}
+function draw(){drawTabs();drawGrid();drawPanel();drawPresets();keepView()}
+
+// ---------------------------------------------------------------- üst durum: Switch bağlı mı, ne çalıyor
+let statT=null;
+async function pollStatus(){
+ clearTimeout(statT);const s=$('stat');
+ try{const j=await getJ('/api/status');s.className=j.switch?'on':'';s.textContent=j.switch?'Switch bağlı':'Switch bekleniyor';
+  $('nowp').textContent=j.media.title?j.media.title+(j.media.name?' · '+j.media.name:''):'Bir şey çalmıyor'}
+ catch(e){s.className='err';s.textContent='Sunucu kapalı'}
+ statT=setTimeout(pollStatus,3000);
+}
 
 // ---------------------------------------------------------------- sayfalar
+function goPage(i){cp=i;cf=null;sel=0;pgEdit=false;draw()}
 function drawTabs(){
- const t=document.getElementById('tabs');t.innerHTML='';
- const mk=(txt,cls,fn)=>{const b=document.createElement('div');b.className='tab '+cls;b.textContent=txt;b.onclick=fn;t.appendChild(b);return b};
- mk('Ana sayfa',cp<0?'on':'',()=>{cp=-1;sel=0;draw()});
- pages.forEach((p,i)=>mk(p.name,cp===i?'on':'',()=>{cp=i;sel=0;draw()}));
- if(pages.length<11)mk('+ Sayfa','add',addPage);
- if(cp>=0){
-  const n=document.createElement('input');n.value=pages[cp].name;n.style.cssText='width:150px;margin-left:10px';n.maxLength=20;
-  n.oninput=()=>{pages[cp].name=n.value||'Sayfa';t.children[cp+1].textContent=pages[cp].name;queueSave()};t.appendChild(n);
-  const mv=(txt,d)=>{const b=document.createElement('button');b.className='btn sm';b.textContent=txt;b.disabled=cp+d<0||cp+d>=pages.length;
-   b.onclick=()=>{const x=pages.splice(cp,1)[0];pages.splice(cp+d,0,x);cp+=d;draw();queueSave()};t.appendChild(b)};
-  mv('◀',-1);mv('▶',1);
-  const d=document.createElement('button');d.className='btn danger sm';d.textContent='Sayfayı sil';d.onclick=delPage;t.appendChild(d);
+ const t=$('tabs');t.innerHTML='';
+ const mk=(txt,cls,fn)=>{const b=document.createElement('button');b.type='button';b.className='it '+cls;b.textContent=txt;b.onclick=fn;t.appendChild(b);return b};
+ mk('Ana sayfa',cp<0?'on':'',()=>goPage(-1));
+ pages.forEach((p,i)=>mk(p.name,cp===i?'on':'',()=>goPage(i)));
+ if(pages.length<11)mk('+ Sayfa','',addPage);
+ seg(t);
+ const e=$('pgedit');e.innerHTML='';e.hidden=cp<0||!!cf;
+ if(!e.hidden){
+  const btn=(txt,cls,fn,dis)=>{const b=document.createElement('button');b.className='btn sm '+cls;b.textContent=txt;b.disabled=!!dis;b.onclick=fn;e.appendChild(b);return b};
+  if(!pgEdit)btn('Sayfayı düzenle','',()=>{pgEdit=true;drawTabs()});
+  else{
+   const n=document.createElement('input');n.value=pages[cp].name;n.placeholder='Sayfa adı';n.maxLength=20;
+   n.oninput=()=>{pages[cp].name=n.value||'Sayfa';t.children[cp+1].textContent=pages[cp].name;seg(t);queueSave()};e.appendChild(n);
+   const mv=(txt,tip,d)=>{const b=btn('','',()=>{const x=pages.splice(cp,1)[0];pages.splice(cp+d,0,x);cp+=d;draw();queueSave()},cp+d<0||cp+d>=pages.length);b.innerHTML=IC(txt,'flip');b.title=tip;b.setAttribute('aria-label',trans(tip))};
+   mv('\uE76B','Sayfayı öne al',-1);mv('\uE76C','Sayfayı geri al',1);btn('Sayfayı sil','danger',delPage);
+  }
  }
+ $('crumb').innerHTML=cf?IC(GL.folder)+'<span>Klasör</span>':'';
 }
-function addPage(){pages.push({id:'p'+Date.now().toString(36),name:'Sayfa '+(pages.length+1),macros:[]});cp=pages.length-1;sel=0;draw();queueSave()}
-function delPage(){if(!confirm(trans('Bu sayfa ve içindeki tuşlar silinsin mi?')))return;pages.splice(cp,1);cp=-1;sel=0;draw();queueSave()}
+function addPage(){pages.push({id:'p'+Date.now().toString(36),name:'Sayfa '+(pages.length+1),macros:[]});goPage(pages.length-1);queueSave()}
+function delPage(){if(!confirm(trans('Bu sayfa ve içindeki tuşlar silinsin mi?')))return;pages[cp].macros.forEach(dropFolder);pages.splice(cp,1);goPage(-1);queueSave()}
+
+// ---------------------------------------------------------------- klasörler
+function newFolder(m){const f={id:'f'+Date.now().toString(36),name:'Klasör',macros:[]};folders.push(f);m.value=f.id;
+ m.label=m.icon='';m.show_label=false}   // klasörün adı ve simgesi olmaz: içindekilerin önizlemesi görünür
+function dropFolder(m){if(m.type==='folder')folders=folders.filter(f=>f.id!==m.value)}
+function okDrop(m){const f=m.type==='folder'&&folderOf(m.value);return !f||!f.macros.length||confirm(trans('Klasör ve içindeki tuşlar silinsin mi?'))}
+function openFolder(id){cf=id;sel=0;draw()}
+function closeFolder(){const id=cf;cf=null;sel=Math.max(0,cur().findIndex(m=>m.value===id));draw()}
 
 // ---------------------------------------------------------------- tuş ızgarası
 function tileHTML(m,k){
- const hasL=m.show_label&&m.label;
-  let inner=m.icon?`<img class="${mono?'mono':''}" src="${m.icon}">`
-  :m.type==='widget'?`<span class="g">${GL.widget}</span>`:GL[m.type]?`<span class="g">${GL[m.type]}</span>`:`<span class="n">${k+1}</span>`;
- if(m.type==='widget'&&!m.icon)inner=`<span class="n" style="font-size:22px">${esc((m.value||'cpu').toUpperCase())}</span>`;
- return inner+(hasL?`<div class="l">${esc(m.label)}</div>`:'')+(m.long_type?'<span class="lp">uzun ⏎</span>':'');
+ const hasL=m.show_label&&m.label,f=m.type==='folder'&&folderOf(m.value);let inner;
+ if(f){const L=f.macros.filter(x=>x.icon||x.label||x.value||x.type==='widget');   // boş tuşlar görünmez
+  inner=`<span class="fold ${L.length<=4?'f2':''}">`+L.map(x=>x.icon?`<img class="${mono?'mono':''}" src="${x.icon}">`:`<i class="${GL[x.type]?'g':''}" style="background:${esc(x.color)}">${GL[x.type]||esc((x.label||x.value||'?')[0].toUpperCase())}</i>`).join('')+'</span>'}
+ else if(m.icon)inner=`<img class="${mono?'mono':''}" src="${m.icon}">`;
+ else if(m.type==='widget')inner=`<span class="n w">${esc((m.value||'cpu').toUpperCase())}</span>`;
+ else inner=GL[m.type]?`<span class="g">${GL[m.type]}</span>`:`<span class="n">${k+1}</span>`;
+ return inner+(hasL?`<span class="l">${esc(m.label)}</span>`:'')+(m.long_type?'<span class="lp">uzun ⏎</span>':'');
 }
 function drawGrid(){
- const g=document.getElementById('grid');g.innerHTML='';
- const L=cur(),n=L.length,c=COLS[Math.min(n,9)]||3;
- const items=[];L.forEach((m,i)=>items.push(i));
+ const g=$('grid');g.innerHTML='';
+ const L=cur(),n=L.length,items=L.map((m,i)=>i);if(cf)items.unshift(-1);
+ const c=COLS[Math.min(items.length,9)]||3;
  for(let i=0;i<items.length;i+=c){
   const r=document.createElement('div');r.className='row';
   items.slice(i,i+c).forEach(k=>{
-   const d=document.createElement('div');
+   const d=document.createElement('button');r.appendChild(d);
+   if(k<0){d.className='key back hasl';d.innerHTML='<span class="g flip">\uE72B</span><span class="l">Geri</span>';d.onclick=closeFolder;return}
    const m=L[k];
    d.className='key'+(k===sel?' sel':'')+(m.show_label&&m.label?' hasl':'');d.draggable=true;
-   d.title=(T[m.type]||'')+(m.value&&m.type!=='seq'?': '+m.value:'');
+   d.title=m.type==='folder'?T.folder:(T[m.type]||'')+(m.value&&m.type!=='seq'?': '+m.value:'');
    d.innerHTML=tileHTML(m,k);
-   d.onclick=()=>{sel=k;draw()};
-   d.ondragstart=e=>{drag=k;e.dataTransfer.effectAllowed='move'};
+   d.onclick=()=>{if(sel===k)return;sel=k;g.querySelectorAll('.key.sel').forEach(x=>x.classList.remove('sel'));d.classList.add('sel');drawPanel();keepView()};
+   if(m.type==='folder')d.ondblclick=()=>openFolder(m.value);
+   d.ondragstart=e=>{drag=k;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','')};
    d.ondragover=e=>{e.preventDefault();d.classList.add('over')};
    d.ondragleave=()=>d.classList.remove('over');
-   d.ondrop=e=>{e.preventDefault();if(drag>=0&&drag!==k){const [x]=L.splice(drag,1);L.splice(k,0,x);sel=k;draw();queueSave()}drag=-1};
-   r.appendChild(d);
+   d.ondrop=e=>{e.preventDefault();if(drag>=0&&drag!==k){const [x]=L.splice(drag,1);L.splice(k,0,x);sel=k;queueSave()}drag=-1;draw()};
   });
   g.appendChild(r);
  }
- document.getElementById('cnt').textContent=n+' / 9 tuş';
- document.getElementById('addb').disabled=L.length>=maxN();
+ $('cnt').textContent=n+' / '+maxN()+' tuş';
+ $('addb').disabled=n>=maxN();
 }
 
-// ---------------------------------------------------------------- hazır kısayollar
+// ---------------------------------------------------------------- hazır tuşlar
 function drawPresets(){
- const box=document.getElementById('presets');if(!box)return;
- const full=cur().length>=maxN();
- box.innerHTML=presets.map((p,i)=>`<div class="chip ${full?'off':''}" data-i="${i}"><img src="${p.icon}">${esc(plabel(p))}</div>`).join('');
+ const box=$('presets'),full=cur().length>=maxN();
+ box.innerHTML=presets.map((p,i)=>`<button class="chip" ${full?'disabled':''} data-i="${i}"><img src="${p.icon}" alt=""><span>${esc(plabel(p))}</span></button>`).join('');
  box.querySelectorAll('.chip').forEach(c=>c.onclick=()=>addPreset(presets[+c.dataset.i]));
 }
 const newMacro=o=>Object.assign({label:'',color:'#34495e',type:'hotkey',value:'',icon:'',show_label:false,long_type:'',long_value:''},o);
-function addPreset(p){const L=cur();if(L.length>=maxN())return;
- L.push(newMacro({label:plabel(p).slice(0,24),color:p.color,type:p.type,value:p.value,icon:p.icon}));sel=L.length-1;draw();queueSave()}
-function addKey(){const L=cur();if(L.length>=maxN())return;L.push(newMacro({}));sel=L.length-1;draw();queueSave()}
-function delKey(){const L=cur();if(L.length<=(cp<0?1:0))return;L.splice(sel,1);sel=Math.max(0,Math.min(sel,L.length-1));draw();queueSave()}
+function pushKey(o){const L=cur();if(L.length>=maxN())return;L.push(newMacro(o));sel=L.length-1;draw();queueSave()}
+function addPreset(p){pushKey({label:plabel(p).slice(0,24),color:p.color,type:p.type,value:p.value,icon:p.icon})}
+function addKey(){pushKey({})}
+function delKey(){const L=cur();if(L.length<=(cp<0&&!cf?1:0)||!okDrop(L[sel]))return;dropFolder(L[sel]);L.splice(sel,1);sel=Math.max(0,Math.min(sel,L.length-1));draw();queueSave()}
 
 // ---------------------------------------------------------------- değer düzenleyicileri
 function selectEl(opts,curv,on){
@@ -282,7 +566,12 @@ function editor(type,val,set,onApp){
  else if(type==='url')w.appendChild(textEl(val,'https://...',set));
  else if(type==='action')w.appendChild(selectEl([['','Seçin...'],...Object.entries(actionsMap[lang]||actions)],val,set));
  else if(type==='widget')w.appendChild(selectEl(Object.entries(WID),val||'cpu',v=>{set(v);drawGrid()}));
+ else if(type==='folder'){
+  const b=document.createElement('button');b.className='btn';b.textContent='Klasörü aç';b.onclick=()=>openFolder(val);
+  w.append(b,E('<div class="note sub2">Tuşa dokununca içindekiler Switch ekranında açılır. En fazla 8 tuş alır.</div>'));
+ }
  else if(type==='app'){
+  if(!apps){w.appendChild(E('<div class="note">Uygulamalar yükleniyor…</div>'));return w}
   const q=textEl('','Uygulama ara...',()=>render()),lst=document.createElement('div'),pk=document.createElement('div');
   lst.className='applist';pk.className='picked';w.append(q,lst,pk);
   function render(){
@@ -299,14 +588,14 @@ function editor(type,val,set,onApp){
   inp.setAttribute('list',id);
   const dl=document.createElement('datalist');dl.id=id;dl.innerHTML=audioApps.map(a=>`<option value="${esc(a)}">`).join('');
   const sub=document.createElement('div');sub.className='sub2';sub.appendChild(selectEl(Object.entries(AVM),M,v=>{M=v;set(P+'|'+M)}));
-  const nt=E('<div class="note">Uygulama ses çıkarıyorsa listede görünür (sesi açık olan uygulamalar).</div>');
+  const nt=E('<div class="note sub2">Uygulama ses çıkarıyorsa listede görünür (sesi açık olan uygulamalar).</div>');
   w.append(inp,dl,sub,nt);if(!val)set('|mute');
  }
  else if(type==='obs'){
   let [k='record',a='']=val.split(':');if(!OBSK[k])k='record';
-  const st=document.createElement('div');st.className='note';
-  st.innerHTML=obsInfo.connected?'<span class="ok">OBS bağlı</span>':'<span class="bad">OBS bağlı değil</span> — '+esc(obsInfo.error||'');
-  const bt=document.createElement('button');bt.className='btn sm';bt.textContent='Yenile (sahneleri getir)';bt.style.marginTop='8px';bt.onclick=()=>refreshObs();
+  const st=document.createElement('div');st.className='note sub2';
+  st.innerHTML=obsInfo.connected?'<span class="ok">OBS bağlı</span>':'<span class="bad">OBS bağlı değil</span><br><span>'+esc(obsInfo.error||'')+'</span>';
+  const bt=document.createElement('button');bt.className='btn sm';bt.textContent='Yenile (sahneleri getir)';bt.onclick=()=>refreshObs();
   const sub=document.createElement('div');sub.className='sub2';
   const apply=()=>set(k+((k==='scene'||k==='mute')?':'+a:''));
   const renderSub=()=>{
@@ -330,12 +619,12 @@ function editor(type,val,set,onApp){
     const d=document.createElement('div');d.className='step';
     const top=document.createElement('div');top.className='two';
     top.appendChild(selectEl(typeOpts(INSEQ),s.type||'hotkey',v=>{s.type=v;s.value='';save();render()}));
-    const del=document.createElement('button');del.className='btn sm danger';del.textContent='✕';del.onclick=()=>{steps.splice(i,1);save();render()};top.appendChild(del);
+    const del=document.createElement('button');del.className='btn sm danger';del.innerHTML=IC('\uE711');del.title='Adımı sil';del.setAttribute('aria-label',trans('Adımı sil'));del.onclick=()=>{steps.splice(i,1);save();render()};top.appendChild(del);
     d.appendChild(top);
     d.appendChild(editor(s.type||'hotkey',s.value||'',v=>{s.value=v;save()}));
     const wt=document.createElement('div');wt.className='two sub2';
-    wt.innerHTML='<span class="note" style="margin:0;white-space:nowrap">Sonra bekle (ms):</span>';
-    const wi=textEl(s.wait||'','0',v=>{s.wait=parseInt(v)||0;save()});wi.style.width='100px';wt.appendChild(wi);d.appendChild(wt);
+    wt.innerHTML='<span class="note" style="margin:0">Sonra bekle (ms):</span>';
+    const wi=textEl(s.wait||'','0',v=>{s.wait=parseInt(v)||0;save()});wi.style.flex='0 0 100px';wi.inputMode='numeric';wt.appendChild(wi);d.appendChild(wt);
     box.appendChild(d);
    });
    const add=document.createElement('button');add.className='btn sm';add.textContent='+ Adım ekle';
@@ -346,54 +635,59 @@ function editor(type,val,set,onApp){
  return w;
 }
 
-// ---------------------------------------------------------------- sağ ayar paneli
+// ---------------------------------------------------------------- sağ ayar paneli (sırayla: ne yapsın, simge, ad, diğer ayarlar)
+let moreOpen=false;
 function drawPanel(){
- const p=document.getElementById('panel'),m=cur()[sel];
+ const p=$('panel'),m=cur()[sel];
  p.innerHTML='';
- if(!m){p.innerHTML='<div class="hint">Ayarlamak için soldaki bir tuşu seçin'+(cp>=0?' ya da "+ Tuş ekle" ile bu sayfaya tuş ekleyin':'')+'.</div>';return}
- const head=document.createElement('h2');head.textContent=(cp>=0?pages[cp].name+' · ':'')+'Tuş '+(sel+1);p.appendChild(head);
- const sec=(lab,...kids)=>{const s=document.createElement('div');s.className='sec';if(lab){const l=document.createElement('label');l.textContent=lab;s.appendChild(l)}kids.forEach(k=>s.appendChild(k));p.appendChild(s);return s};
+ if(!m){p.innerHTML='<div class="hint">Buraya tuş eklemek için "+ Tuş ekle" düğmesine basın.</div>';return}
+ const head=document.createElement('h2');head.textContent=(cf?trans('Klasör')+' · ':cp>=0?pages[cp].name+' · ':'')+'Tuş '+(sel+1);p.appendChild(head);
+ const mkSec=(box,lab,...kids)=>{const s=document.createElement('div');s.className='sec';const l=document.createElement('span');l.className='lab';l.textContent=lab;s.append(l,...kids);box.appendChild(s);return s};
 
- // simge
- const ib=E(`<div class="iconbox"><div class="pv" onclick="pickIcon()">${m.icon?`<img class="${mono?'mono':''}" src="${m.icon}">`:'Simge ekle'}</div>
-  <div class="btns"><button class="btn" onclick="pickIcon()">Simge yükle</button>${m.icon?'<button class="btn" onclick="rmIcon()">Simgeyi kaldır</button>':''}</div></div>`);
- sec('Simge',ib);
- if(!m.icon&&['seq','obs','appvol','widget'].includes(m.type)){const n=E('<div class="note">Simge yüklemezseniz bu tür için otomatik bir simge kullanılır.</div>');ib.parentElement.appendChild(n)}
-
- // etiket
- const lab=textEl(m.label,'Tuş adı (örn: Mikrofon)',v=>{m.label=v.slice(0,24);drawGrid();queueSave()});lab.maxLength=24;
- const row=document.createElement('div');row.className='two';row.appendChild(lab);
- const cl=document.createElement('label');cl.className='chk';cl.innerHTML=`<input type="checkbox" ${m.show_label?'checked':''}>Tuşta göster`;
- cl.firstChild.onchange=e=>{m.show_label=e.target.checked;drawGrid();queueSave()};row.appendChild(cl);
- sec('Etiket (simgenin altında küçük yazı)',row);
-
- // islev
- const ts=selectEl(typeOpts(Object.keys(T)),m.type,v=>{m.type=v;m.value='';if(NOLONG.includes(v)){m.long_type='';m.long_value=''}draw();queueSave()});
+ // 1) islev
+ const ts=selectEl(typeOpts(Object.keys(T).filter(k=>!cf||k!=='folder')),m.type,v=>{
+  if(!okDrop(m)){draw();return}
+  dropFolder(m);m.type=v;m.value='';if(v==='folder')newFolder(m);if(v==='widget'){m.long_type='';m.long_value=''}draw();queueSave()});
  const onApp=a=>{fetch('/api/icon',{method:'POST',headers:H,body:JSON.stringify({path:a.path})}).then(r=>r.json()).then(r=>{if(r.icon){m.icon=r.icon;draw();queueSave()}}).catch(()=>{})};
- const s1=sec('İşlev',ts);
- const ed=editor(m.type,m.value,v=>{m.value=v;drawGrid();queueSave()},m.type==='app'?onApp:null);ed.className='sub2';s1.appendChild(ed);
- 
- // uzun basma
- if(!NOLONG.includes(m.type)){
-  const lt=selectEl([['','Yok'],...typeOpts(Object.keys(T).filter(k=>!NOLONG.includes(k)))],m.long_type,v=>{m.long_type=v;m.long_value='';draw();queueSave()});
-  const s2=sec('Uzun basma (tuşa 0,6 sn basılı tutunca)',lt);
-  if(m.long_type){const e2=editor(m.long_type,m.long_value,v=>{m.long_value=v;queueSave()});e2.className='sub2';s2.appendChild(e2)}
+ const ed=editor(m.type,m.value,v=>{m.value=v;drawGrid();queueSave()},m.type==='app'?onApp:null);ed.className='sub2';
+ mkSec(p,'Ne yapsın?',ts,ed);
+
+ if(m.type!=='folder'){   // klasörün simgesi ve adı yok
+ // 2) simge
+ const ib=E(`<div class="two"><button class="pv" type="button" onclick="pickIcon()">${m.icon?`<img class="${mono?'mono':''}" src="${m.icon}">`:'Simge ekle'}</button>
+  <div class="wrap"><button class="btn sm" onclick="pickIcon()">Simge yükle</button>${m.icon?'<button class="btn sm" onclick="rmIcon()">Simgeyi kaldır</button>':''}</div></div>`);
+ const s2=mkSec(p,'Simge',ib);
+ if(!m.icon&&['seq','obs','appvol','widget'].includes(m.type))s2.appendChild(E('<div class="note sub2">Simge yüklemezseniz bu tür için otomatik bir simge kullanılır.</div>'));
+
+ // 3) ad
+ const lab=textEl(m.label,'Tuş adı (örn: Mikrofon)',v=>{m.label=v.slice(0,24);drawGrid();queueSave()});lab.maxLength=24;
+ const cl=E(`<label class="chk sub2"><input type="checkbox" ${m.show_label?'checked':''}><span>Tuşta göster</span></label>`);
+ cl.firstChild.onchange=e=>{m.show_label=e.target.checked;drawGrid();queueSave()};
+ mkSec(p,'Ad',lab,cl);
  }
 
- // renk
- const cr=E(`<div class="two"><input type="color" value="${m.color}" style="width:52px;padding:2px"><span class="note" style="margin:0">Simge yokken ve vurgularda kullanılır</span></div>`);
+ // 4) diger ayarlar (kapali gelir; uzun basma ayarliysa acik)
+ const mo=document.createElement('details');mo.className='more';mo.open=moreOpen||!!m.long_type;mo.innerHTML='<summary>Diğer ayarlar</summary>';mo.ontoggle=()=>{moreOpen=mo.open};p.appendChild(mo);
+ if(m.type!=='widget'){
+  const lt=selectEl([['','Yok'],...typeOpts(INLONG)],m.long_type,v=>{m.long_type=v;m.long_value='';draw();queueSave()});
+  const s=mkSec(mo,'Uzun basma (tuşa 0,6 sn basılı tutunca)',lt);
+  if(m.long_type){const e2=editor(m.long_type,m.long_value,v=>{m.long_value=v;queueSave()});e2.className='sub2';s.appendChild(e2)}
+ }
+ if(m.type!=='folder'){
+ const cr=E(`<div class="two"><input type="color" value="${m.color}"><span class="note" style="margin:0">Simge yokken ve vurgularda kullanılır</span></div>`);
  cr.firstChild.oninput=e=>{m.color=e.target.value;queueSave()};
- sec('Renk',cr);
+ mkSec(mo,'Renk',cr);
+ }
 
- const ft=E(`<div class="foot"><button class="btn pri">Dene</button><button class="btn danger" ${(cp<0&&cur().length<=1)?'disabled':''}>Tuşu sil</button></div>`);
+ const ft=E(`<div class="foot"><button class="btn pri" ${m.type==='widget'?'disabled':''}>Dene</button><button class="btn danger" ${(cp<0&&!cf&&cur().length<=1)?'disabled':''}>Tuşu sil</button></div>`);
  ft.children[0].onclick=testKey;ft.children[1].onclick=delKey;p.appendChild(ft);
 }
 
 // ---------------------------------------------------------------- islemler
 function setMono(v){mono=v;draw();queueSave()}
 function rmIcon(){cur()[sel].icon='';draw();queueSave()}
-function pickIcon(){const f=document.getElementById('file');f.value='';f.click()}
-document.getElementById('file').onchange=e=>{
+function pickIcon(){const f=$('file');f.value='';f.click()}
+$('file').onchange=e=>{
  const f=e.target.files[0];if(!f)return;const img=new Image(),L=cur(),k=sel;
  img.onload=()=>{const S=256,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');
   const s=Math.min(S/img.width,S/img.height);
@@ -401,59 +695,58 @@ document.getElementById('file').onchange=e=>{
   L[k].icon=c.toDataURL('image/png');draw();queueSave()};
  img.src=URL.createObjectURL(f)};
 async function testKey(){
- await save();const m=cur()[sel];
- if(m.type==='widget')return;
- fetch('/api/run',{method:'POST',headers:H,body:JSON.stringify({macro:m})});
+ if(!await save())return;
+ fetch('/api/run',{method:'POST',headers:H,body:JSON.stringify({macro:cur()[sel]})});
 }
 function queueSave(){clearTimeout(saveT);saveT=setTimeout(save,500)}
-async function save(){clearTimeout(saveT);
- await fetch('/api/macros',{method:'POST',headers:H,body:JSON.stringify({macros:data,pages:pages,mono:mono,settings:cfg})});
- const m=document.getElementById('msg');m.textContent='Kaydedildi ✓';setTimeout(()=>m.textContent='',1800)}
+let msgT=null;
+async function save(){clearTimeout(saveT);const m=$('msg');let ok=false;
+ try{ok=(await fetch('/api/macros',{method:'POST',headers:H,body:JSON.stringify({macros:data,pages,folders,mono,settings:cfg})})).ok}catch(e){}
+ m.className=ok?'':'err';m.textContent=ok?'Kaydedildi ✓':'Kaydedilemedi';clearTimeout(msgT);if(ok)msgT=setTimeout(()=>m.textContent='',1800);return ok}
 
-// ---------------------------------------------------------------- ayarlar: OBS + bildirimler
+// ---------------------------------------------------------------- ayarlar: gece ekrani, medya, OBS, bildirimler
 function drawSettings(){
+ $('sleep').innerHTML=[0,1,2,5,10,15,30,60].map(n=>`<option value="${n}" ${n===(cfg.sleep??5)?'selected':''}>${n?n+' dakika sonra':'Kapalı'}</option>`).join('');
+ $('swGlassBox').hidden=cfg.glass===undefined;$('swGlass').checked=cfg.glass!==false;
+ $('media').value=cfg.media||'auto';
  const o=cfg.obs||{};
- document.getElementById('oh').value=o.host||'127.0.0.1';
- document.getElementById('op').value=o.port||4455;
- document.getElementById('opw').value=o.password||'';
- const n=cfg.notify||{enabled:true,apps:[]};
- document.getElementById('ne').checked=n.enabled!==false;
+ $('oh').value=o.host||'127.0.0.1';$('op').value=o.port||4455;$('opw').value=o.password||'';
+ cfg.notify=cfg.notify||{enabled:true,apps:[]};
+ $('ne').checked=cfg.notify.enabled!==false;
  drawNotify();
 }
-function setObs(){cfg.obs={host:document.getElementById('oh').value.trim(),port:parseInt(document.getElementById('op').value)||4455,
-  password:document.getElementById('opw').value};queueSave()}
+function setObs(){cfg.obs={host:$('oh').value.trim(),port:parseInt($('op').value)||4455,password:$('opw').value};queueSave()}
 async function refreshObs(quiet){
- const st=document.getElementById('ost');st.textContent='Deneniyor…';st.className='stat';
+ const st=$('ost');st.textContent='Deneniyor…';
  if(!quiet)await save();
- try{obsInfo=await (await fetch('/api/obs')).json()}catch(e){}
- st.innerHTML=obsInfo.connected?`<span class="ok">Bağlı</span> · ${obsInfo.scenes.length} sahne, ${obsInfo.inputs.length} giriş`:`<span class="bad">Bağlı değil</span><br><span class="note">${esc(obsInfo.error||'')}</span>`;
- drawPanel();
+ try{obsInfo=await getJ('/api/obs')}catch(e){}
+ st.innerHTML=obsInfo.connected?`<span class="ok">Bağlı</span> <span>· ${obsInfo.scenes.length} sahne, ${obsInfo.inputs.length} giriş</span>`:`<span class="bad">Bağlı değil</span><br><span class="note">${esc(obsInfo.error||'')}</span>`;
+ if(uses('obs'))drawPanel();
 }
-function setNotify(){cfg.notify=cfg.notify||{apps:[]};cfg.notify.enabled=document.getElementById('ne').checked;queueSave()}
+function setNotify(){cfg.notify.enabled=$('ne').checked;queueSave()}
 function drawNotify(){
- const apps=cfg.notify.apps||[];
- const sel=document.getElementById('nsel');
- sel.innerHTML=apps.length?'':'<span class="note" style="margin:0">Hepsi gösterilir</span>';
- apps.forEach((a,i)=>{const c=E(`<div class="chip t on">${esc(a)} ✕</div>`);c.onclick=()=>{apps.splice(i,1);drawNotify();queueSave()};sel.appendChild(c)});
- const src=document.getElementById('nsrc');src.innerHTML='';
- nsrc.forEach(s=>{const key=s.name.toLowerCase();if(apps.includes(key))return;const c=E(`<div class="chip t">${esc(s.name)}</div>`);
-  c.onclick=()=>{apps.push(key);drawNotify();queueSave()};src.appendChild(c)});
- if(!src.children.length)src.innerHTML='<span class="note" style="margin:0">Henüz bildirim görülmedi</span>';
+ const list=cfg.notify.apps=cfg.notify.apps||[],box=$('nsel');
+ box.innerHTML=list.length?'':'<span class="note" style="margin:0">Hepsi gösterilir</span>';
+ list.forEach((a,i)=>{const c=E(`<button class="chip t on"><span>${esc(a)}</span>${IC('\uE711')}</button>`);c.onclick=()=>{list.splice(i,1);drawNotify();queueSave()};box.appendChild(c)});
+ const s=$('nsrc');s.innerHTML='';
+ nsrc.forEach(x=>{const key=x.name.toLowerCase();if(list.includes(key))return;const c=E(`<button class="chip t">${esc(x.name)}</button>`);
+  c.onclick=()=>{list.push(key);drawNotify();queueSave()};s.appendChild(c)});
+ if(!s.children.length)s.innerHTML='<span class="note" style="margin:0">Henüz bildirim görülmedi</span>';
 }
-function addNotifyApp(){const i=document.getElementById('nadd'),v=i.value.trim().toLowerCase();if(!v)return;
- cfg.notify.apps=cfg.notify.apps||[];if(!cfg.notify.apps.includes(v))cfg.notify.apps.push(v);i.value='';drawNotify();queueSave()}
-async function notifyTest(){await save();fetch('/api/notify/test',{method:'POST',headers:H})}
+function addNotifyApp(){const i=$('nadd'),v=i.value.trim().toLowerCase();if(!v)return;
+ if(!cfg.notify.apps.includes(v))cfg.notify.apps.push(v);i.value='';drawNotify();queueSave()}
+async function nightNow(){const s=$('nst');let ok=false;
+ try{ok=(await(await fetch('/api/night',{method:'POST',headers:H})).json()).ok}catch(e){}
+ s.textContent=ok?'Gece ekranı açıldı.':'Switch bağlı değil.';setTimeout(()=>s.textContent='',3500)}
+async function notifyTest(){if(await save())fetch('/api/notify/test',{method:'POST',headers:H})}
 // ---------------------------------------------------------------- dil (TR / EN)
 const EN={
-'Tema':'Theme','Switch ekranının renkleri ve hareketli arka plan efekti. Duvar kağıdından bağımsızdır.':'Colors and animated background effect of the Switch screen. Independent from the wallpaper.','Varsayılan':'Default','Neon Sahil':'Neon Coast','Aurora (Kuzey ışıkları)':'Aurora (Northern lights)','Yılbaşı':'New Year','Duvar kağıdı':'Wallpaper','Switch ekranının arka planı. Resim ortadan kırpılarak 480×270 olarak gönderilir.':'Background of the Switch screen. The picture is center-cropped and sent at 480×270.',
+'Tema':'Theme','Varsayılan':'Default','Neon Sahil':'Neon Coast','Aurora (Kuzey ışıkları)':'Aurora (Northern lights)','Yılbaşı':'New Year','Duvar kağıdı':'Wallpaper',
 'Resim seç ve yükle':'Choose and upload picture','Kaldır':'Remove','Kaldırıldı.':'Removed.',
 'Resim 8 MB\'den büyük olamaz.':'The picture cannot be larger than 8 MB.',
 'Kaydedildi. Switch birkaç saniye içinde güncellenir.':'Saved. The Switch updates within a few seconds.',
 'Resim kaydedilemedi.':'The picture could not be saved.',
-'Switch ekranının önizlemesi. Tuşu seçip sağdan ayarlayın, sürükleyerek yerini değiştirin. Birden fazla sayfa için "+ Sayfa" ekleyin: Switch\'te ekranı sağa/sola kaydırınca sayfa değişir (sıra aşağıdaki sekmelerdeki gibidir).':'Preview of the Switch screen. Select a key and set it up on the right; drag keys to reorder. Add "+ Page" for more pages: swiping left/right on the Switch changes the page (same order as the tabs below).',
 '+ Tuş ekle':'+ Add key','Siyah-beyaz simgeler':'Black & white icons','Kaydedildi ✓':'Saved ✓',
-'Hazır kısayollar (tıklayınca bu sayfaya tuş olarak eklenir)':'Ready-made shortcuts (click to add as a key on this page)',
-'OBS bağlantısı':'OBS connection',
 'OBS\'te: Araçlar > WebSocket Sunucu Ayarları > "WebSocket sunucusunu etkinleştir". Şifre koyduysanız aşağıya yazın.':'In OBS: Tools > WebSocket Server Settings > "Enable WebSocket server". Enter the password below if you set one.',
 'Bağlantıyı dene':'Test connection','Bağlı':'Connected','Bildirimler':'Notifications',
 'Bilgisayar bildirimlerini Switch\'te kısa göster':'Briefly show computer notifications on the Switch',
@@ -467,12 +760,10 @@ const EN={
 'Kaydı başlat / durdur':'Start / stop recording','Yayını başlat / durdur':'Start / stop streaming','Kaydı duraklat / sürdür':'Pause / resume recording',
 'Tekrar tamponunu kaydet':'Save replay buffer','Sahneye geç':'Switch to scene','Mikrofon/giriş sustur / aç':'Mute / unmute microphone/input',
 'Sustur / sesi aç':'Mute / unmute','Sesi artır (%10)':'Volume up (10%)','Sesi azalt (%10)':'Volume down (10%)',
-'Ayarlamak için soldaki bir tuşu seçin.':'Select a key on the left to set it up.',
-'Ayarlamak için soldaki bir tuşu seçin ya da "+ Tuş ekle" ile bu sayfaya tuş ekleyin.':'Select a key on the left, or use "+ Add key" to add one to this page.',
 'Simge':'Icon','Simge ekle':'Add icon','Simge yükle':'Upload icon','Simgeyi kaldır':'Remove icon',
 'Simge yüklemezseniz bu tür için otomatik bir simge kullanılır.':'If you do not upload an icon, an automatic one is used for this type.',
-'Tuş adı (örn: Mikrofon)':'Key name (e.g. Microphone)','Tuşta göster':'Show on key','Etiket (simgenin altında küçük yazı)':'Label (small text under the icon)',
-'İşlev':'Function','Yok':'None','Uzun basma (tuşa 0,6 sn basılı tutunca)':'Long press (hold the key for 0.6 s)','Renk':'Color',
+'Tuş adı (örn: Mikrofon)':'Key name (e.g. Microphone)','Tuşta göster':'Show on key',
+'Yok':'None','Uzun basma (tuşa 0,6 sn basılı tutunca)':'Long press (hold the key for 0.6 s)','Renk':'Color',
 'Simge yokken ve vurgularda kullanılır':'Used when there is no icon and for highlights','Dene':'Test','Tuşu sil':'Delete key',
 'örn: ctrl+shift+m':'e.g. ctrl+shift+m','Yazılacak metin':'Text to type','Komut (örn: notepad.exe)':'Command (e.g. notepad.exe)','Seçin...':'Select...',
 'Uygulama ara...':'Search apps...','Bulunamadı':'Not found','Uygulama (örn: discord.exe)':'App (e.g. discord.exe)',
@@ -487,15 +778,12 @@ const EN={
 'uzun ⏎':'long ⏎'
 };
 const DE={
-'Tema':'Design','Switch ekranının renkleri ve hareketli arka plan efekti. Duvar kağıdından bağımsızdır.':'Farben und animierter Hintergrundeffekt des Switch-Bildschirms. Unabhängig vom Hintergrundbild.','Varsayılan':'Standard','Neon Sahil':'Neonküste','Aurora (Kuzey ışıkları)':'Aurora (Nordlichter)','Yılbaşı':'Neujahr','Duvar kağıdı':'Hintergrundbild','Switch ekranının arka planı. Resim ortadan kırpılarak 480×270 olarak gönderilir.':'Hintergrund des Switch-Bildschirms. Das Bild wird mittig beschnitten und mit 480×270 gesendet.',
+'Tema':'Design','Varsayılan':'Standard','Neon Sahil':'Neonküste','Aurora (Kuzey ışıkları)':'Aurora (Nordlichter)','Yılbaşı':'Neujahr','Duvar kağıdı':'Hintergrundbild',
 'Resim seç ve yükle':'Bild wählen und hochladen','Kaldır':'Entfernen','Kaldırıldı.':'Entfernt.',
 'Resim 8 MB\'den büyük olamaz.':'Das Bild darf nicht größer als 8 MB sein.',
 'Kaydedildi. Switch birkaç saniye içinde güncellenir.':'Gespeichert. Der Switch aktualisiert sich in wenigen Sekunden.',
 'Resim kaydedilemedi.':'Das Bild konnte nicht gespeichert werden.',
-'Switch ekranının önizlemesi. Tuşu seçip sağdan ayarlayın, sürükleyerek yerini değiştirin. Birden fazla sayfa için "+ Sayfa" ekleyin: Switch\'te ekranı sağa/sola kaydırınca sayfa değişir (sıra aşağıdaki sekmelerdeki gibidir).':'Vorschau des Switch-Bildschirms. Taste auswählen und rechts einstellen; Tasten per Ziehen neu anordnen. Für mehr Seiten „+ Seite“ hinzufügen: Wischen auf der Switch wechselt die Seite (gleiche Reihenfolge wie die Reiter unten).',
 '+ Tuş ekle':'+ Taste hinzufügen','Siyah-beyaz simgeler':'Schwarz-weiße Symbole','Kaydedildi ✓':'Gespeichert ✓',
-'Hazır kısayollar (tıklayınca bu sayfaya tuş olarak eklenir)':'Fertige Kurzbefehle (Klick fügt sie als Taste auf dieser Seite hinzu)',
-'OBS bağlantısı':'OBS-Verbindung',
 'OBS\'te: Araçlar > WebSocket Sunucu Ayarları > "WebSocket sunucusunu etkinleştir". Şifre koyduysanız aşağıya yazın.':'In OBS: Werkzeuge > WebSocket-Servereinstellungen > „WebSocket-Server aktivieren“. Passwort unten eintragen, falls gesetzt.',
 'Bağlantıyı dene':'Verbindung testen','Bağlı':'Verbunden','Bildirimler':'Benachrichtigungen',
 'Bilgisayar bildirimlerini Switch\'te kısa göster':'Computer-Benachrichtigungen kurz auf der Switch anzeigen',
@@ -509,12 +797,10 @@ const DE={
 'Kaydı başlat / durdur':'Aufnahme starten / stoppen','Yayını başlat / durdur':'Stream starten / stoppen','Kaydı duraklat / sürdür':'Aufnahme pausieren / fortsetzen',
 'Tekrar tamponunu kaydet':'Replay-Puffer speichern','Sahneye geç':'Zu Szene wechseln','Mikrofon/giriş sustur / aç':'Mikrofon/Eingang stummschalten / aufheben',
 'Sustur / sesi aç':'Stummschalten / aufheben','Sesi artır (%10)':'Lauter (10 %)','Sesi azalt (%10)':'Leiser (10 %)',
-'Ayarlamak için soldaki bir tuşu seçin.':'Wähle links eine Taste zum Einstellen.',
-'Ayarlamak için soldaki bir tuşu seçin ya da "+ Tuş ekle" ile bu sayfaya tuş ekleyin.':'Wähle links eine Taste oder füge mit „+ Taste hinzufügen“ eine zu dieser Seite hinzu.',
 'Simge':'Symbol','Simge ekle':'Symbol hinzufügen','Simge yükle':'Symbol hochladen','Simgeyi kaldır':'Symbol entfernen',
 'Simge yüklemezseniz bu tür için otomatik bir simge kullanılır.':'Ohne eigenes Symbol wird für diesen Typ automatisch eines verwendet.',
-'Tuş adı (örn: Mikrofon)':'Tastenname (z. B. Mikrofon)','Tuşta göster':'Auf Taste anzeigen','Etiket (simgenin altında küçük yazı)':'Beschriftung (kleiner Text unter dem Symbol)',
-'İşlev':'Funktion','Yok':'Keine','Uzun basma (tuşa 0,6 sn basılı tutunca)':'Langer Druck (Taste 0,6 s halten)','Renk':'Farbe',
+'Tuş adı (örn: Mikrofon)':'Tastenname (z. B. Mikrofon)','Tuşta göster':'Auf Taste anzeigen',
+'Yok':'Keine','Uzun basma (tuşa 0,6 sn basılı tutunca)':'Langer Druck (Taste 0,6 s halten)','Renk':'Farbe',
 'Simge yokken ve vurgularda kullanılır':'Wird ohne Symbol und für Hervorhebungen verwendet','Dene':'Testen','Tuşu sil':'Taste löschen',
 'örn: ctrl+shift+m':'z. B. ctrl+shift+m','Yazılacak metin':'Einzugebender Text','Komut (örn: notepad.exe)':'Befehl (z. B. notepad.exe)','Seçin...':'Auswählen...',
 'Uygulama ara...':'Apps suchen...','Bulunamadı':'Nicht gefunden','Uygulama (örn: discord.exe)':'App (z. B. discord.exe)',
@@ -528,18 +814,15 @@ const DE={
 'OBS kapali ya da WebSocket sunucusu acik degil (OBS > Araclar > WebSocket Sunucu Ayarlari)':'OBS ist geschlossen oder der WebSocket-Server ist aus (OBS > Werkzeuge > WebSocket-Servereinstellungen)',
 'uzun ⏎':'lang ⏎'
 };
-const RXDE=[[/^(\d+) \/ 9 tuş$/,'$1 / 9 Tasten'],[/^Tuş (\d+)$/,'Taste $1'],[/^(.+) · Tuş (\d+)$/,'$1 · Taste $2'],[/^Seçili: (.+)$/,'Ausgewählt: $1'],
+const RXDE=[[/^(\d+) dakika sonra$/,'nach $1 Min.'],[/^(\d+) \/ (\d) tuş$/,'$1 / $2 Tasten'],[/^Tuş (\d+)$/,'Taste $1'],[/^(.+) · Tuş (\d+)$/,'$1 · Taste $2'],[/^Seçili: (.+)$/,'Ausgewählt: $1'],
  [/^Sayfa (\d+)$/,'Seite $1'],[/^· (\d+) sahne, (\d+) giriş$/,'· $1 Szenen, $2 Eingänge']];
 const PT={
-'Tema':'Tema','Switch ekranının renkleri ve hareketli arka plan efekti. Duvar kağıdından bağımsızdır.':'Cores e efeito de fundo animado do ecrã da Switch. Independente do papel de parede.','Varsayılan':'Predefinido','Neon Sahil':'Costa Néon','Aurora (Kuzey ışıkları)':'Aurora (Luzes do Norte)','Yılbaşı':'Ano Novo','Duvar kağıdı':'Papel de parede','Switch ekranının arka planı. Resim ortadan kırpılarak 480×270 olarak gönderilir.':'Fundo da tela do Switch. A imagem é recortada no centro e enviada em 480×270.',
+'Tema':'Tema','Varsayılan':'Predefinido','Neon Sahil':'Costa Néon','Aurora (Kuzey ışıkları)':'Aurora (Luzes do Norte)','Yılbaşı':'Ano Novo','Duvar kağıdı':'Papel de parede',
 'Resim seç ve yükle':'Escolher e enviar imagem','Kaldır':'Remover','Kaldırıldı.':'Removido.',
 'Resim 8 MB\'den büyük olamaz.':'A imagem não pode ter mais de 8 MB.',
 'Kaydedildi. Switch birkaç saniye içinde güncellenir.':'Guardado. O Switch atualiza em poucos segundos.',
 'Resim kaydedilemedi.':'Não foi possível guardar a imagem.',
-'Switch ekranının önizlemesi. Tuşu seçip sağdan ayarlayın, sürükleyerek yerini değiştirin. Birden fazla sayfa için "+ Sayfa" ekleyin: Switch\'te ekranı sağa/sola kaydırınca sayfa değişir (sıra aşağıdaki sekmelerdeki gibidir).':'Pré-visualização do ecrã da Switch. Selecione uma tecla e configure-a à direita; arraste as teclas para as reordenar. Para mais páginas, adicione "+ Página": deslizar para a esquerda/direita na Switch muda de página (na mesma ordem dos separadores abaixo).',
 '+ Tuş ekle':'+ Adicionar tecla','Siyah-beyaz simgeler':'Ícones a preto e branco','Kaydedildi ✓':'Guardado ✓',
-'Hazır kısayollar (tıklayınca bu sayfaya tuş olarak eklenir)':'Atalhos prontos (clique para adicionar como tecla nesta página)',
-'OBS bağlantısı':'Ligação ao OBS',
 'OBS\'te: Araçlar > WebSocket Sunucu Ayarları > "WebSocket sunucusunu etkinleştir". Şifre koyduysanız aşağıya yazın.':'No OBS: Ferramentas > Definições do Servidor WebSocket > "Ativar servidor WebSocket". Se definiu uma palavra-passe, escreva-a abaixo.',
 'Bağlantıyı dene':'Testar ligação','Bağlı':'Ligado','Bildirimler':'Notificações',
 'Bilgisayar bildirimlerini Switch\'te kısa göster':'Mostrar brevemente na Switch as notificações do computador',
@@ -553,12 +836,10 @@ const PT={
 'Kaydı başlat / durdur':'Iniciar / parar gravação','Yayını başlat / durdur':'Iniciar / parar transmissão','Kaydı duraklat / sürdür':'Pausar / retomar gravação',
 'Tekrar tamponunu kaydet':'Guardar buffer de repetição','Sahneye geç':'Mudar para a cena','Mikrofon/giriş sustur / aç':'Silenciar / ativar microfone/entrada',
 'Sustur / sesi aç':'Silenciar / ativar som','Sesi artır (%10)':'Aumentar volume (10%)','Sesi azalt (%10)':'Diminuir volume (10%)',
-'Ayarlamak için soldaki bir tuşu seçin.':'Selecione uma tecla à esquerda para a configurar.',
-'Ayarlamak için soldaki bir tuşu seçin ya da "+ Tuş ekle" ile bu sayfaya tuş ekleyin.':'Selecione uma tecla à esquerda ou use "+ Adicionar tecla" para juntar uma a esta página.',
 'Simge':'Ícone','Simge ekle':'Adicionar ícone','Simge yükle':'Carregar ícone','Simgeyi kaldır':'Remover ícone',
 'Simge yüklemezseniz bu tür için otomatik bir simge kullanılır.':'Se não carregar um ícone, é usado um automático para este tipo.',
-'Tuş adı (örn: Mikrofon)':'Nome da tecla (ex.: Microfone)','Tuşta göster':'Mostrar na tecla','Etiket (simgenin altında küçük yazı)':'Legenda (texto pequeno por baixo do ícone)',
-'İşlev':'Função','Yok':'Nenhuma','Uzun basma (tuşa 0,6 sn basılı tutunca)':'Pressão longa (manter a tecla 0,6 s)','Renk':'Cor',
+'Tuş adı (örn: Mikrofon)':'Nome da tecla (ex.: Microfone)','Tuşta göster':'Mostrar na tecla',
+'Yok':'Nenhuma','Uzun basma (tuşa 0,6 sn basılı tutunca)':'Pressão longa (manter a tecla 0,6 s)','Renk':'Cor',
 'Simge yokken ve vurgularda kullanılır':'Usada sem ícone e para destaques','Dene':'Testar','Tuşu sil':'Eliminar tecla',
 'örn: ctrl+shift+m':'ex.: ctrl+shift+m','Yazılacak metin':'Texto a escrever','Komut (örn: notepad.exe)':'Comando (ex.: notepad.exe)','Seçin...':'Selecionar...',
 'Uygulama ara...':'Pesquisar aplicações...','Bulunamadı':'Não encontrado','Uygulama (örn: discord.exe)':'Aplicação (ex.: discord.exe)',
@@ -572,7 +853,7 @@ const PT={
 'OBS kapali ya da WebSocket sunucusu acik degil (OBS > Araclar > WebSocket Sunucu Ayarlari)':'O OBS está fechado ou o servidor WebSocket está desligado (OBS > Ferramentas > Definições do Servidor WebSocket)',
 'uzun ⏎':'longa ⏎'
 };
-const RXPT=[[/^(\d+) \/ 9 tuş$/,'$1 / 9 teclas'],[/^Tuş (\d+)$/,'Tecla $1'],[/^(.+) · Tuş (\d+)$/,'$1 · Tecla $2'],[/^Seçili: (.+)$/,'Selecionado: $1'],
+const RXPT=[[/^(\d+) dakika sonra$/,'após $1 min'],[/^(\d+) \/ (\d) tuş$/,'$1 / $2 teclas'],[/^Tuş (\d+)$/,'Tecla $1'],[/^(.+) · Tuş (\d+)$/,'$1 · Tecla $2'],[/^Seçili: (.+)$/,'Selecionado: $1'],
  [/^Sayfa (\d+)$/,'Página $1'],[/^· (\d+) sahne, (\d+) giriş$/,'· $1 cenas, $2 entradas']];
 // Brezilya Portekizcesi: Portekiz metninden turetilir (farkli sozcuklerin degistirilmesiyle)
 const BRSUB=[[/ecrã/g,'tela'],[/Guardado/g,'Salvo'],[/Guardar/g,'Salvar'],[/Ligação/g,'Conexão'],[/ligação/g,'conexão'],[/Ligado/g,'Conectado'],[/ligado/g,'conectado'],
@@ -582,19 +863,15 @@ const BRSUB=[[/ecrã/g,'tela'],[/Guardado/g,'Salvo'],[/Guardar/g,'Salvar'],[/Lig
  [/teclado/g,'teclado'],[/Legenda/g,'Legenda'],[/juntar/g,'adicionar'],[/Ainda não foram vistas notificações/g,'Nenhuma notificação vista ainda'],[/Mostrar brevemente/g,'Mostrar rapidamente']];
 const BR={};for(const k in PT){let v=PT[k];for(const [a,b] of BRSUB)v=v.replace(a,b);BR[k]=v}
 const RXBR=RXPT.map(([re,rep])=>[re,rep]);
-const RX=[[/^(\d+) \/ 9 tuş$/,'$1 / 9 keys'],[/^Tuş (\d+)$/,'Key $1'],[/^(.+) · Tuş (\d+)$/,'$1 · Key $2'],[/^Seçili: (.+)$/,'Selected: $1'],
+const RX=[[/^(\d+) dakika sonra$/,'after $1 min'],[/^(\d+) \/ (\d) tuş$/,'$1 / $2 keys'],[/^Tuş (\d+)$/,'Key $1'],[/^(.+) · Tuş (\d+)$/,'$1 · Key $2'],[/^Seçili: (.+)$/,'Selected: $1'],
  [/^Bağlı · (\d+) sahne, (\d+) giriş$/,'Connected · $1 scenes, $2 inputs'],[/^Sayfa (\d+)$/,'Page $1'],[/^· (\d+) sahne, (\d+) giriş$/,'· $1 scenes, $2 inputs'],[/^(\s*—\s*)(OBS kapali.*)$/,null]];
 const FR={
-'Tema':'Thème','Switch ekranının renkleri ve hareketli arka plan efekti. Duvar kağıdından bağımsızdır.':'Couleurs et effet de fond animé de l’écran de la Switch. Indépendant du fond d’écran.','Varsayılan':'Par défaut','Neon Sahil':'Côte néon','Aurora (Kuzey ışıkları)':'Aurore (aurore boréale)','Yılbaşı':'Nouvel An','Duvar kağıdı':'Fond d\'écran',
-'Switch ekranının arka planı. Resim ortadan kırpılarak 480×270 olarak gönderilir.':"Arrière-plan de l'écran de la Switch. L'image est recadrée au centre et envoyée en 480×270.",
+'Tema':'Thème','Varsayılan':'Par défaut','Neon Sahil':'Côte néon','Aurora (Kuzey ışıkları)':'Aurore (aurore boréale)','Yılbaşı':'Nouvel An','Duvar kağıdı':'Fond d\'écran',
 'Resim seç ve yükle':'Choisir et envoyer une image','Kaldır':'Retirer','Kaldırıldı.':'Retiré.',
 "Resim 8 MB'den büyük olamaz.":"L'image ne peut pas dépasser 8 Mo.",
 'Kaydedildi. Switch birkaç saniye içinde güncellenir.':'Enregistré. La Switch se met à jour en quelques secondes.',
 'Resim kaydedilemedi.':"L'image n'a pas pu être enregistrée.",
-'Switch ekranının önizlemesi. Tuşu seçip sağdan ayarlayın, sürükleyerek yerini değiştirin. Birden fazla sayfa için "+ Sayfa" ekleyin: Switch\'te ekranı sağa/sola kaydırınca sayfa değişir (sıra aşağıdaki sekmelerdeki gibidir).':"Aperçu de l'écran de la Switch. Sélectionnez une touche et réglez-la à droite ; faites-la glisser pour changer sa place. Pour plusieurs pages, ajoutez « + Page » : glisser l'écran à gauche ou à droite sur la Switch change de page (même ordre que les onglets ci-dessous).",
 '+ Tuş ekle':'+ Ajouter une touche','Siyah-beyaz simgeler':'Icônes noir et blanc','Kaydedildi ✓':'Enregistré ✓',
-'Hazır kısayollar (tıklayınca bu sayfaya tuş olarak eklenir)':'Raccourcis prêts (cliquez pour ajouter une touche sur cette page)',
-'OBS bağlantısı':'Connexion à OBS',
 'OBS\'te: Araçlar > WebSocket Sunucu Ayarları > "WebSocket sunucusunu etkinleştir". Şifre koyduysanız aşağıya yazın.':'Dans OBS : Outils > Paramètres du serveur WebSocket > « Activer le serveur WebSocket ». Saisissez le mot de passe ci-dessous si vous en avez défini un.',
 'Bağlantıyı dene':'Tester la connexion','Bağlı':'Connecté','Bildirimler':'Notifications',
 "Bilgisayar bildirimlerini Switch'te kısa göster":"Afficher brièvement les notifications de l'ordinateur sur la Switch",
@@ -608,12 +885,10 @@ const FR={
 'Kaydı başlat / durdur':"Démarrer / arrêter l'enregistrement",'Yayını başlat / durdur':'Démarrer / arrêter le direct',"Kaydı duraklat / sürdür":"Mettre en pause / reprendre l'enregistrement",
 'Tekrar tamponunu kaydet':'Enregistrer la mémoire tampon','Sahneye geç':'Passer à la scène','Mikrofon/giriş sustur / aç':"Couper / rétablir le micro ou l'entrée",
 'Sustur / sesi aç':'Couper / rétablir le son','Sesi artır (%10)':'Augmenter le volume (10 %)','Sesi azalt (%10)':'Baisser le volume (10 %)',
-'Ayarlamak için soldaki bir tuşu seçin.':'Sélectionnez une touche à gauche pour la régler.',
-'Ayarlamak için soldaki bir tuşu seçin ya da "+ Tuş ekle" ile bu sayfaya tuş ekleyin.':'Sélectionnez une touche à gauche, ou utilisez « + Ajouter une touche » pour en ajouter une à cette page.',
 'Simge':'Icône','Simge ekle':'Ajouter une icône','Simge yükle':'Charger une icône','Simgeyi kaldır':"Retirer l'icône",
 'Simge yüklemezseniz bu tür için otomatik bir simge kullanılır.':"Si vous ne chargez pas d'icône, une icône automatique est utilisée pour ce type.",
-'Tuş adı (örn: Mikrofon)':'Nom de la touche (ex. : Micro)','Tuşta göster':'Afficher sur la touche','Etiket (simgenin altında küçük yazı)':"Libellé (petit texte sous l'icône)",
-'İşlev':'Fonction','Yok':'Aucune','Uzun basma (tuşa 0,6 sn basılı tutunca)':'Appui long (maintenir la touche 0,6 s)','Renk':'Couleur',
+'Tuş adı (örn: Mikrofon)':'Nom de la touche (ex. : Micro)','Tuşta göster':'Afficher sur la touche',
+'Yok':'Aucune','Uzun basma (tuşa 0,6 sn basılı tutunca)':'Appui long (maintenir la touche 0,6 s)','Renk':'Couleur',
 'Simge yokken ve vurgularda kullanılır':'Utilisée sans icône et pour les mises en évidence','Dene':'Tester','Tuşu sil':'Supprimer la touche',
 'örn: ctrl+shift+m':'ex. : ctrl+shift+m','Yazılacak metin':'Texte à saisir','Komut (örn: notepad.exe)':'Commande (ex. : notepad.exe)','Seçin...':'Choisir...',
 'Uygulama ara...':'Rechercher une appli...','Bulunamadı':'Introuvable','Uygulama (örn: discord.exe)':'Appli (ex. : discord.exe)',
@@ -627,19 +902,15 @@ const FR={
 'OBS kapali ya da WebSocket sunucusu acik degil (OBS > Araclar > WebSocket Sunucu Ayarlari)':'OBS est fermé ou son serveur WebSocket est désactivé (OBS > Outils > Paramètres du serveur WebSocket)',
 'uzun ⏎':'long ⏎'
 };
-const RXFR=[[/^(\d+) \/ 9 tuş$/,'$1 / 9 touches'],[/^Tuş (\d+)$/,'Touche $1'],[/^(.+) · Tuş (\d+)$/,'$1 · Touche $2'],[/^Seçili: (.+)$/,'Sélectionné : $1'],
+const RXFR=[[/^(\d+) dakika sonra$/,'après $1 min'],[/^(\d+) \/ (\d) tuş$/,'$1 / $2 touches'],[/^Tuş (\d+)$/,'Touche $1'],[/^(.+) · Tuş (\d+)$/,'$1 · Touche $2'],[/^Seçili: (.+)$/,'Sélectionné : $1'],
  [/^Bağlı · (\d+) sahne, (\d+) giriş$/,'Connecté · $1 scènes, $2 entrées'],[/^Sayfa (\d+)$/,'Page $1'],[/^· (\d+) sahne, (\d+) giriş$/,'· $1 scènes, $2 entrées']];
 const JA={
-'Tema':'テーマ','Switch ekranının renkleri ve hareketli arka plan efekti. Duvar kağıdından bağımsızdır.':'Switch画面の色と動く背景エフェクトです。壁紙とは別に使えます。','Varsayılan':'標準','Neon Sahil':'ネオンコースト','Aurora (Kuzey ışıkları)':'オーロラ（北極光）','Yılbaşı':'新年','Duvar kağıdı':'壁紙',
-'Switch ekranının arka planı. Resim ortadan kırpılarak 480×270 olarak gönderilir.':'Switchの画面の背景です。画像は中央で切り抜かれ、480×270で送信されます。',
+'Tema':'テーマ','Varsayılan':'標準','Neon Sahil':'ネオンコースト','Aurora (Kuzey ışıkları)':'オーロラ（北極光）','Yılbaşı':'新年','Duvar kağıdı':'壁紙',
 'Resim seç ve yükle':'画像を選んで読み込む','Kaldır':'削除','Kaldırıldı.':'削除しました。',
 "Resim 8 MB'den büyük olamaz.":'画像は8 MBを超えることはできません。',
 'Kaydedildi. Switch birkaç saniye içinde güncellenir.':'保存しました。Switchは数秒以内に更新されます。',
 'Resim kaydedilemedi.':'画像を保存できませんでした。',
-'Switch ekranının önizlemesi. Tuşu seçip sağdan ayarlayın, sürükleyerek yerini değiştirin. Birden fazla sayfa için "+ Sayfa" ekleyin: Switch\'te ekranı sağa/sola kaydırınca sayfa değişir (sıra aşağıdaki sekmelerdeki gibidir).':'Switchの画面のプレビューです。キーを選んで右側で設定し、ドラッグで位置を変えられます。ページを増やすには「+ ページ」を追加します。Switchで画面を左右にスワイプするとページが切り替わります（順序は下のタブと同じです）。',
 '+ Tuş ekle':'+ キーを追加','Siyah-beyaz simgeler':'白黒のアイコン','Kaydedildi ✓':'保存しました ✓',
-'Hazır kısayollar (tıklayınca bu sayfaya tuş olarak eklenir)':'定型ショートカット（クリックするとこのページにキーとして追加）',
-'OBS bağlantısı':'OBS接続',
 'OBS\'te: Araçlar > WebSocket Sunucu Ayarları > "WebSocket sunucusunu etkinleştir". Şifre koyduysanız aşağıya yazın.':'OBSで: ツール > WebSocketサーバー設定 > 「WebSocketサーバーを有効にする」。パスワードを設定している場合は下に入力してください。',
 'Bağlantıyı dene':'接続をテスト','Bağlı':'接続済み','Bildirimler':'通知',
 "Bilgisayar bildirimlerini Switch'te kısa göster":'PCの通知をSwitchに短く表示',
@@ -653,12 +924,10 @@ const JA={
 'Kaydı başlat / durdur':'録画の開始 / 停止','Yayını başlat / durdur':'配信の開始 / 停止','Kaydı duraklat / sürdür':'録画の一時停止 / 再開',
 'Tekrar tamponunu kaydet':'リプレイバッファを保存','Sahneye geç':'シーンに切り替え','Mikrofon/giriş sustur / aç':'マイク/入力のミュート切替',
 'Sustur / sesi aç':'ミュート切替','Sesi artır (%10)':'音量を上げる（10%）','Sesi azalt (%10)':'音量を下げる（10%）',
-'Ayarlamak için soldaki bir tuşu seçin.':'左のキーを選んで設定します。',
-'Ayarlamak için soldaki bir tuşu seçin ya da "+ Tuş ekle" ile bu sayfaya tuş ekleyin.':'左のキーを選ぶか、「+ キーを追加」でこのページにキーを追加します。',
 'Simge':'アイコン','Simge ekle':'アイコンを追加','Simge yükle':'アイコンを読み込む','Simgeyi kaldır':'アイコンを削除',
 'Simge yüklemezseniz bu tür için otomatik bir simge kullanılır.':'アイコンを読み込まない場合は、この種類の自動アイコンを使います。',
-'Tuş adı (örn: Mikrofon)':'キー名（例: マイク）','Tuşta göster':'キーに表示','Etiket (simgenin altında küçük yazı)':'ラベル（アイコンの下の小さな文字）',
-'İşlev':'機能','Yok':'なし','Uzun basma (tuşa 0,6 sn basılı tutunca)':'長押し（キーを0.6秒押す）','Renk':'色',
+'Tuş adı (örn: Mikrofon)':'キー名（例: マイク）','Tuşta göster':'キーに表示',
+'Yok':'なし','Uzun basma (tuşa 0,6 sn basılı tutunca)':'長押し（キーを0.6秒押す）','Renk':'色',
 'Simge yokken ve vurgularda kullanılır':'アイコンがない場合と強調表示に使われます','Dene':'テスト','Tuşu sil':'キーを削除',
 'örn: ctrl+shift+m':'例: ctrl+shift+m','Yazılacak metin':'入力するテキスト','Komut (örn: notepad.exe)':'コマンド（例: notepad.exe）','Seçin...':'選択...',
 'Uygulama ara...':'アプリを検索...','Bulunamadı':'見つかりません','Uygulama (örn: discord.exe)':'アプリ（例: discord.exe）',
@@ -672,19 +941,15 @@ const JA={
 'OBS kapali ya da WebSocket sunucusu acik degil (OBS > Araclar > WebSocket Sunucu Ayarlari)':'OBSが閉じているか、WebSocketサーバーが無効です（OBS > ツール > WebSocketサーバー設定）',
 'uzun ⏎':'長押し ⏎'
 };
-const RXJA=[[/^(\d+) \/ 9 tuş$/,'$1 / 9 キー'],[/^Tuş (\d+)$/,'キー $1'],[/^(.+) · Tuş (\d+)$/,'$1 · キー $2'],[/^Seçili: (.+)$/,'選択中: $1'],
+const RXJA=[[/^(\d+) dakika sonra$/,'$1分後'],[/^(\d+) \/ (\d) tuş$/,'$1 / $2 キー'],[/^Tuş (\d+)$/,'キー $1'],[/^(.+) · Tuş (\d+)$/,'$1 · キー $2'],[/^Seçili: (.+)$/,'選択中: $1'],
  [/^Bağlı · (\d+) sahne, (\d+) giriş$/,'接続済み · シーン $1、入力 $2'],[/^Sayfa (\d+)$/,'ページ $1'],[/^· (\d+) sahne, (\d+) giriş$/,'· シーン $1、入力 $2']];
 const AR={
-'Tema':'السمة','Switch ekranının renkleri ve hareketli arka plan efekti. Duvar kağıdından bağımsızdır.':'ألوان شاشة Switch وتأثير الخلفية المتحركة. مستقل عن الخلفية.','Varsayılan':'الافتراضي','Neon Sahil':'ساحل النيون','Aurora (Kuzey ışıkları)':'الشفق القطبي','Yılbaşı':'رأس السنة','Duvar kağıdı':'خلفية الشاشة',
-'Switch ekranının arka planı. Resim ortadan kırpılarak 480×270 olarak gönderilir.':'خلفية شاشة Switch. تُقتطع الصورة من المنتصف وتُرسل بحجم 480×270.',
+'Tema':'السمة','Varsayılan':'الافتراضي','Neon Sahil':'ساحل النيون','Aurora (Kuzey ışıkları)':'الشفق القطبي','Yılbaşı':'رأس السنة','Duvar kağıdı':'خلفية الشاشة',
 'Resim seç ve yükle':'اختيار صورة ورفعها','Kaldır':'إزالة','Kaldırıldı.':'تمت الإزالة.',
 "Resim 8 MB'den büyük olamaz.":'لا يمكن أن تتجاوز الصورة 8 ميغابايت.',
 'Kaydedildi. Switch birkaç saniye içinde güncellenir.':'تم الحفظ. يتم تحديث Switch خلال ثوانٍ.',
 'Resim kaydedilemedi.':'تعذّر حفظ الصورة.',
-'Switch ekranının önizlemesi. Tuşu seçip sağdan ayarlayın, sürükleyerek yerini değiştirin. Birden fazla sayfa için "+ Sayfa" ekleyin: Switch\'te ekranı sağa/sola kaydırınca sayfa değişir (sıra aşağıdaki sekmelerdeki gibidir).':'معاينة شاشة Switch. اختر مفتاحًا واضبطه من اليمين، واسحبه لتغيير مكانه. لإضافة صفحات أكثر، أضف "+ صفحة": التمرير يمينًا أو يسارًا على Switch يغيّر الصفحة (بالترتيب نفسه للألسنة أدناه).',
 '+ Tuş ekle':'+ إضافة مفتاح','Siyah-beyaz simgeler':'أيقونات بالأبيض والأسود','Kaydedildi ✓':'تم الحفظ ✓',
-'Hazır kısayollar (tıklayınca bu sayfaya tuş olarak eklenir)':'اختصارات جاهزة (انقر لإضافتها كمفتاح في هذه الصفحة)',
-'OBS bağlantısı':'اتصال OBS',
 'OBS\'te: Araçlar > WebSocket Sunucu Ayarları > "WebSocket sunucusunu etkinleştir". Şifre koyduysanız aşağıya yazın.':'في OBS: الأدوات > إعدادات خادم WebSocket > "تفعيل خادم WebSocket". أدخل كلمة المرور أدناه إن كنت قد عيّنتها.',
 'Bağlantıyı dene':'اختبار الاتصال','Bağlı':'متصل','Bildirimler':'الإشعارات',
 "Bilgisayar bildirimlerini Switch'te kısa göster":'عرض إشعارات الكمبيوتر بإيجاز على Switch',
@@ -698,12 +963,10 @@ const AR={
 'Kaydı başlat / durdur':'بدء / إيقاف التسجيل','Yayını başlat / durdur':'بدء / إيقاف البث','Kaydı duraklat / sürdür':'إيقاف التسجيل مؤقتًا / استئنافه',
 'Tekrar tamponunu kaydet':'حفظ مخزن الإعادة','Sahneye geç':'الانتقال إلى المشهد','Mikrofon/giriş sustur / aç':'كتم/إلغاء كتم الميكروفون أو الإدخال',
 'Sustur / sesi aç':'كتم/إلغاء كتم الصوت','Sesi artır (%10)':'رفع الصوت (10%)','Sesi azalt (%10)':'خفض الصوت (10%)',
-'Ayarlamak için soldaki bir tuşu seçin.':'اختر مفتاحًا من اليسار لضبطه.',
-'Ayarlamak için soldaki bir tuşu seçin ya da "+ Tuş ekle" ile bu sayfaya tuş ekleyin.':'اختر مفتاحًا من اليسار، أو استخدم "+ إضافة مفتاح" لإضافة مفتاح إلى هذه الصفحة.',
 'Simge':'أيقونة','Simge ekle':'إضافة أيقونة','Simge yükle':'رفع أيقونة','Simgeyi kaldır':'إزالة الأيقونة',
 'Simge yüklemezseniz bu tür için otomatik bir simge kullanılır.':'إذا لم ترفع أيقونة، تُستخدم أيقونة تلقائية لهذا النوع.',
-'Tuş adı (örn: Mikrofon)':'اسم المفتاح (مثل: ميكروفون)','Tuşta göster':'عرض على المفتاح','Etiket (simgenin altında küçük yazı)':'تسمية (نص صغير أسفل الأيقونة)',
-'İşlev':'الوظيفة','Yok':'لا شيء','Uzun basma (tuşa 0,6 sn basılı tutunca)':'ضغطة مطولة (اضغط المفتاح 0.6 ثانية)','Renk':'اللون',
+'Tuş adı (örn: Mikrofon)':'اسم المفتاح (مثل: ميكروفون)','Tuşta göster':'عرض على المفتاح',
+'Yok':'لا شيء','Uzun basma (tuşa 0,6 sn basılı tutunca)':'ضغطة مطولة (اضغط المفتاح 0.6 ثانية)','Renk':'اللون',
 'Simge yokken ve vurgularda kullanılır':'يُستخدم بدون أيقونة وللتمييز','Dene':'اختبار','Tuşu sil':'حذف المفتاح',
 'örn: ctrl+shift+m':'مثال: ctrl+shift+m','Yazılacak metin':'النص المراد كتابته','Komut (örn: notepad.exe)':'الأمر (مثل: notepad.exe)','Seçin...':'اختر...',
 'Uygulama ara...':'ابحث عن تطبيق...','Bulunamadı':'غير موجود','Uygulama (örn: discord.exe)':'التطبيق (مثل: discord.exe)',
@@ -717,8 +980,66 @@ const AR={
 'OBS kapali ya da WebSocket sunucusu acik degil (OBS > Araclar > WebSocket Sunucu Ayarlari)':'OBS مغلق أو خادم WebSocket متوقف (OBS > الأدوات > إعدادات خادم WebSocket)',
 'uzun ⏎':'مطوّل ⏎'
 };
-const RXAR=[[/^(\d+) \/ 9 tuş$/,'$1 / 9 مفاتيح'],[/^Tuş (\d+)$/,'مفتاح $1'],[/^(.+) · Tuş (\d+)$/,'$1 · مفتاح $2'],[/^Seçili: (.+)$/,'المحدد: $1'],
+const RXAR=[[/^(\d+) dakika sonra$/,'بعد $1 دقيقة'],[/^(\d+) \/ (\d) tuş$/,'$1 / $2 مفاتيح'],[/^Tuş (\d+)$/,'مفتاح $1'],[/^(.+) · Tuş (\d+)$/,'$1 · مفتاح $2'],[/^Seçili: (.+)$/,'المحدد: $1'],
  [/^Bağlı · (\d+) sahne, (\d+) giriş$/,'متصل · $1 مشهد، $2 إدخال'],[/^Sayfa (\d+)$/,'صفحة $1'],[/^· (\d+) sahne, (\d+) giriş$/,'· $1 مشهد، $2 إدخال']];
+// Metinler: tr -> [en, de, pt, fr, ja, ar] (br, pt'den turetilir)
+const ADD={
+"Tuşlar":["Keys", "Tasten", "Teclas", "Touches", "キー", "المفاتيح"],
+"Görünüm":["Appearance", "Aussehen", "Aspeto", "Apparence", "外観", "المظهر"],
+"Medya":["Media", "Medien", "Multimédia", "Média", "メディア", "الوسائط"],
+"Switch bağlı":["Switch connected", "Switch verbunden", "Switch ligada", "Switch connectée", "Switch接続済み", "Switch متصل"],
+"Şimdi aç":["Open now", "Jetzt öffnen", "Abrir agora", "Ouvrir maintenant", "今すぐ表示", "افتح الآن"],
+"Gece ekranı açıldı.":["Night screen opened.", "Nachtbildschirm geöffnet.", "Ecrã noturno aberto.", "Écran de nuit ouvert.", "ナイト画面を表示しました。", "فُتحت شاشة الليل."],
+"Switch bağlı değil.":["The Switch is not connected.", "Die Switch ist nicht verbunden.", "A Switch não está ligada.", "La Switch n'est pas connectée.", "Switchが接続されていません。", "Switch غير متصل."],
+"Switch bekleniyor":["Waiting for the Switch", "Warte auf die Switch", "À espera da Switch", "En attente de la Switch", "Switchを待っています", "بانتظار Switch"],
+"Sunucu kapalı":["Server is off", "Server ist aus", "Servidor desligado", "Serveur arrêté", "サーバー停止中", "الخادم متوقف"],
+"Kaydedilemedi":["Could not save", "Speichern fehlgeschlagen", "Não foi possível guardar", "Échec de l'enregistrement", "保存できませんでした", "تعذّر الحفظ"],
+"Bir tuşa tıklayıp sağdan ayarlayın. Yerini değiştirmek için sürükleyin.":["Click a key and set it up on the right. Drag to move it.", "Taste anklicken und rechts einstellen. Zum Verschieben ziehen.", "Clique numa tecla e configure-a à direita. Arraste para a mover.", "Cliquez sur une touche et réglez-la à droite. Glissez pour la déplacer.", "キーをクリックして右側で設定します。ドラッグで移動できます。", "انقر على مفتاح واضبطه في اللوحة الجانبية. اسحبه لتغيير مكانه."],
+"Buraya tuş eklemek için \"+ Tuş ekle\" düğmesine basın.":["Press \"+ Add key\" to add a key here.", "Mit „+ Taste hinzufügen“ hier eine Taste hinzufügen.", "Prima \"+ Adicionar tecla\" para juntar uma tecla aqui.", "Appuyez sur « + Ajouter une touche » pour en ajouter une ici.", "「+ キーを追加」でここにキーを追加します。", "اضغط \"+ إضافة مفتاح\" لإضافة مفتاح هنا."],
+"Sayfayı düzenle":["Edit page", "Seite bearbeiten", "Editar página", "Modifier la page", "ページを編集", "تعديل الصفحة"],
+"Sayfa adı":["Page name", "Seitenname", "Nome da página", "Nom de la page", "ページ名", "اسم الصفحة"],
+"Hazır tuşlar":["Ready-made keys", "Fertige Tasten", "Teclas prontas", "Touches prêtes à l'emploi", "定型キー", "مفاتيح جاهزة"],
+"Tıklayınca buraya eklenir.":["Click one to add it here.", "Anklicken, um sie hier hinzuzufügen.", "Clique para a adicionar aqui.", "Cliquez pour l'ajouter ici.", "クリックするとここに追加されます。", "انقر لإضافته هنا."],
+"Ne yapsın?":["What should it do?", "Was soll sie tun?", "O que deve fazer?", "Que doit-elle faire ?", "何をしますか？", "ماذا يفعل؟"],
+"Ad":["Name", "Name", "Nome", "Nom", "名前", "الاسم"],
+"Diğer ayarlar":["More settings", "Weitere Einstellungen", "Mais opções", "Autres réglages", "その他の設定", "إعدادات أخرى"],
+"Klasör":["Folder", "Ordner", "Pasta", "Dossier", "フォルダー", "مجلد"],
+"Klasörü aç":["Open folder", "Ordner öffnen", "Abrir pasta", "Ouvrir le dossier", "フォルダーを開く", "فتح المجلد"],
+"Geri":["Back", "Zurück", "Voltar", "Retour", "戻る", "رجوع"],
+"Klasör ve içindeki tuşlar silinsin mi?":["Delete the folder and the keys in it?", "Ordner und seine Tasten löschen?", "Eliminar a pasta e as suas teclas?", "Supprimer le dossier et ses touches ?", "フォルダーと中のキーを削除しますか？", "هل تريد حذف المجلد ومفاتيحه؟"],
+"Tuşa dokununca içindekiler Switch ekranında açılır. En fazla 8 tuş alır.":["Tapping the key opens its contents on the Switch. Holds up to 8 keys.", "Antippen öffnet den Inhalt auf der Switch. Fasst bis zu 8 Tasten.", "Tocar na tecla abre o conteúdo na Switch. Leva até 8 teclas.", "Toucher la touche ouvre son contenu sur la Switch. Jusqu'à 8 touches.", "キーをタップするとSwitchで中身が開きます。最大8キー。", "لمس المفتاح يفتح محتواه على Switch. يتسع لـ 8 مفاتيح."],
+"Uygulamalar yükleniyor…":["Loading apps…", "Apps werden geladen…", "A carregar aplicações…", "Chargement des applis…", "アプリを読み込み中…", "جارٍ تحميل التطبيقات…"],
+"Switch ekranının görünüşü.":["How the Switch screen looks.", "So sieht der Switch-Bildschirm aus.", "O aspeto do ecrã da Switch.", "L'apparence de l'écran de la Switch.", "Switch画面の見た目です。", "شكل شاشة Switch."],
+"Renkler ve hareketli arka plan.":["Colors and animated background.", "Farben und animierter Hintergrund.", "Cores e fundo animado.", "Couleurs et fond animé.", "色と動く背景です。", "الألوان والخلفية المتحركة."],
+"Resim ortadan kırpılıp ekrana sığdırılır.":["The picture is cropped from the center to fit the screen.", "Das Bild wird mittig auf den Bildschirm zugeschnitten.", "A imagem é recortada ao centro para caber no ecrã.", "L'image est recadrée au centre pour remplir l'écran.", "画像は中央で切り抜かれ、画面に合わせて表示されます。", "تُقتطع الصورة من المنتصف لتناسب الشاشة."],
+"Gece ekranı":["Night screen", "Nachtbildschirm", "Ecrã noturno", "Écran de nuit", "ナイト画面", "شاشة الليل"],
+"Switch'e bir süre dokunulmazsa ekran kararır; yalnızca saat, tarih, pil ve çalan parça kalır. Dokununca geri gelir. Hemen açmak için Switch'te − tuşuna basın.":["When the Switch is not touched for a while the screen goes dark; only the clock, date, battery and current song stay. Touch it to come back. Press − on the Switch to open it right away.", "Wird die Switch eine Weile nicht berührt, wird der Bildschirm dunkel; nur Uhr, Datum, Akku und aktueller Titel bleiben. Antippen beendet das. Mit − auf der Switch sofort öffnen.", "Se a Switch não for tocada durante algum tempo, o ecrã escurece; ficam só o relógio, a data, a bateria e a música atual. Toque para voltar. Prima − na Switch para abrir já.", "Si la Switch n'est pas touchée pendant un moment, l'écran s'assombrit ; seuls l'heure, la date, la batterie et le titre en cours restent. Touchez l'écran pour revenir. Appuyez sur − sur la Switch pour l'ouvrir tout de suite.", "しばらくSwitchに触れないと画面が暗くなり、時計・日付・バッテリー・再生中の曲だけが残ります。触れると戻ります。Switchの−ボタンですぐに表示できます。", "إذا لم تُلمس Switch لفترة تُعتم الشاشة ويبقى الوقت والتاريخ والبطارية والمقطع الحالي فقط. المسها للعودة. اضغط − على Switch لفتحها فورًا."],
+"Kapalı":["Off", "Aus", "Desligado", "Désactivé", "オフ", "إيقاف"],
+"Simgeler":["Icons", "Symbole", "Ícones", "Icônes", "アイコン", "الأيقونات"],
+"Switch'teki \"şu an çalan\" kartı.":["The \"now playing\" card on the Switch.", "Die „Aktuelle Wiedergabe“ auf der Switch.", "O cartão \"a tocar agora\" na Switch.", "La carte « lecture en cours » sur la Switch.", "Switchの「再生中」カードです。", "بطاقة \"قيد التشغيل\" على Switch."],
+"Hangi uygulama gösterilsin?":["Which app should be shown?", "Welche App soll angezeigt werden?", "Que aplicação deve ser mostrada?", "Quelle appli afficher ?", "どのアプリを表示しますか？", "أي تطبيق يُعرض؟"],
+"Otomatik: Spotify, tarayıcıdaki videolar ve diğer oynatıcılar. Önceki, sonraki ve ileri sarma, uygulama destekliyorsa çalışır.":["Automatic: Spotify, videos in the browser and other players. Previous, next and seeking work if the app supports them.", "Automatisch: Spotify, Videos im Browser und andere Player. Zurück, Weiter und Spulen funktionieren, wenn die App es unterstützt.", "Automático: Spotify, vídeos no navegador e outros leitores. Anterior, seguinte e avançar funcionam se a aplicação o permitir.", "Automatique : Spotify, vidéos du navigateur et autres lecteurs. Précédent, suivant et avance fonctionnent si l'appli le permet.", "自動: Spotify、ブラウザーの動画、その他のプレーヤー。前へ・次へ・シークはアプリが対応している場合に使えます。", "تلقائي: Spotify ومقاطع المتصفح ومشغلات أخرى. يعمل السابق والتالي والتقديم إذا كان التطبيق يدعمها."],
+"Otomatik (çalan uygulama)":["Automatic (whatever is playing)", "Automatisch (was gerade läuft)", "Automático (o que estiver a tocar)", "Automatique (ce qui est en lecture)", "自動（再生中のアプリ）", "تلقائي (ما يُشغَّل الآن)"],
+"Yalnızca Spotify":["Spotify only", "Nur Spotify", "Só o Spotify", "Spotify uniquement", "Spotifyのみ", "Spotify فقط"],
+"Şu an çalan":["Now playing", "Aktuelle Wiedergabe", "A tocar agora", "Lecture en cours", "再生中", "قيد التشغيل"],
+"Bir şey çalmıyor":["Nothing is playing", "Es läuft nichts", "Nada a tocar", "Rien en lecture", "再生していません", "لا شيء قيد التشغيل"],
+"Bilgisayar bildirimleri Switch'in üstünde kısa süre görünür.":["Computer notifications appear briefly at the top of the Switch.", "Computer-Benachrichtigungen erscheinen kurz oben auf der Switch.", "As notificações do computador aparecem por instantes no topo da Switch.", "Les notifications de l'ordinateur s'affichent brièvement en haut de la Switch.", "PCの通知がSwitchの上部に短く表示されます。", "تظهر إشعارات الكمبيوتر لفترة قصيرة أعلى Switch."],
+"OBS tuşları kullanacaksanız bağlantıyı burada kurun.":["Set up the connection here if you want to use OBS keys.", "Hier die Verbindung einrichten, wenn du OBS-Tasten nutzen willst.", "Configure aqui a ligação se quiser usar teclas do OBS.", "Configurez ici la connexion si vous voulez utiliser des touches OBS.", "OBSキーを使う場合はここで接続を設定します。", "اضبط الاتصال هنا إذا أردت استخدام مفاتيح OBS."],
+"Panelde cam efekti":["Glass effect in this panel", "Glaseffekt in diesem Fenster", "Efeito de vidro neste painel", "Effet de verre dans ce panneau", "このパネルのガラス効果", "تأثير الزجاج في هذه اللوحة"],
+"Switch'te cam tasarım":["Glass design on the Switch", "Glasdesign auf der Switch", "Design de vidro na Switch", "Design en verre sur la Switch", "Switchのガラスデザイン", "تصميم زجاجي على Switch"],
+"Tuşlar, ses çubukları ve şarkı kartı cam gibi görünür. Kapatınca eski tasarım gelir.":["Keys, volume sliders and the song card look like glass. Turn it off to get the old design back.", "Tasten, Lautstärkeregler und Songkarte sehen wie Glas aus. Ausgeschaltet kommt das alte Design zurück.", "As teclas, as barras de volume e o cartão da música parecem vidro. Ao desativar, volta o design antigo.", "Les touches, les barres de volume et la carte du morceau ressemblent à du verre. Désactivez pour retrouver l'ancien design.", "キー、音量バー、曲カードがガラスのように見えます。オフにすると以前のデザインに戻ります。", "تبدو الأزرار وأشرطة الصوت وبطاقة الأغنية كالزجاج. عند الإيقاف يعود التصميم القديم."],
+"Cam tasarımı kullan":["Use the glass design", "Glasdesign verwenden", "Usar o design de vidro", "Utiliser le design en verre", "ガラスデザインを使う", "استخدام التصميم الزجاجي"],
+"Bu paneldeki düğmeler arkadaki resmi mercek gibi büker.":["The buttons in this panel bend the picture behind them like a lens.", "Die Tasten in diesem Fenster brechen das Bild dahinter wie eine Linse.", "Os botões deste painel curvam a imagem atrás deles como uma lente.", "Les boutons de ce panneau déforment l'image derrière eux comme une loupe.", "このパネルのボタンは、後ろの画像をレンズのように曲げて見せます。", "أزرار هذه اللوحة تحني الصورة خلفها مثل العدسة."],
+"Düğmeleri cam yap":["Make the buttons glass", "Tasten aus Glas", "Botões de vidro", "Boutons en verre", "ボタンをガラスにする", "اجعل الأزرار زجاجية"],
+"Windows'ta görsel efektler kapalı. Bu yüzden panel camsız ve hareketsiz açıldı.":["Visual effects are off in Windows, so the panel opened without glass and motion.", "In Windows sind die visuellen Effekte aus, darum startet das Fenster ohne Glas und Bewegung.", "Os efeitos visuais estão desativados no Windows, por isso o painel abriu sem vidro nem movimento.", "Les effets visuels sont désactivés dans Windows, le panneau s'ouvre donc sans verre ni mouvement.", "Windowsの視覚効果がオフのため、ガラスと動きなしで表示しています。", "التأثيرات المرئية متوقفة في Windows، لذلك فُتحت اللوحة بلا زجاج ولا حركة."],
+"Cam ve hareketleri aç":["Turn on glass and motion", "Glas und Bewegung einschalten", "Ativar vidro e movimento", "Activer le verre et le mouvement", "ガラスと動きをオンにする", "تشغيل الزجاج والحركة"],
+"Hareketler":["Motion", "Bewegung", "Movimento", "Mouvement", "動き", "الحركة"],
+"Böyle kalsın":["Keep it like this", "So lassen", "Deixar assim", "Laisser ainsi", "このままにする", "اتركها كما هي"],
+"Adımı sil":["Delete step", "Schritt löschen", "Eliminar passo", "Supprimer l'étape", "ステップを削除", "حذف الخطوة"],
+"Sayfayı öne al":["Move page earlier", "Seite nach vorn", "Mover página para trás", "Avancer la page", "ページを前へ", "تقديم الصفحة"],
+"Sayfayı geri al":["Move page later", "Seite nach hinten", "Mover página para a frente", "Reculer la page", "ページを後ろへ", "تأخير الصفحة"],
+};
+for(const k in ADD){const a=ADD[k];[EN,DE,PT,FR,JA,AR].forEach((d,i)=>d[k]=a[i]);let v=a[2];for(const [x,y] of BRSUB)v=v.replace(x,y);BR[k]=v}
 const DICT={en:EN,de:DE,pt:PT,br:BR,fr:FR,ja:JA,ar:AR},RXS={en:RX,de:RXDE,pt:RXPT,br:RXBR,fr:RXFR,ja:RXJA,ar:RXAR};
 function trans(s){
  if(lang==='tr')return s;
@@ -746,17 +1067,215 @@ function trAttrs(e){
 }
 function trWalk(n){
  if(n.nodeType===3){trNode(n);return}
- if(n.nodeType!==1||['SCRIPT','STYLE'].includes(n.tagName))return;
+ if(n.nodeType!==1||['SCRIPT','STYLE'].includes(n.tagName)||n.classList.contains('drop'))return;
  trAttrs(n);n.childNodes.forEach(trWalk);
 }
 let trT=null;
-new MutationObserver(()=>{clearTimeout(trT);trT=setTimeout(()=>{if(lang!=='tr'||document.body.dataset.tr)trWalk(document.body)},0)})
+new MutationObserver(()=>{clearTimeout(trT);trT=setTimeout(()=>{if(lang!=='tr'||document.body.dataset.tr)trWalk(document.body);syncDrops()},0)})
  .observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['placeholder']});
-function setLang(l){
- lang=['en','de','pt','br','fr','ja','ar'].includes(l)?l:'tr';cfg.lang=lang;document.body.dataset.tr='1';document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
- document.querySelectorAll('#langsw span').forEach(s=>s.classList.toggle('on',s.dataset.l===lang));
- draw();drawSettings();trWalk(document.body);queueSave();
+function applyLang(){
+ $('lang').value=lang;document.body.dataset.tr='1';document.documentElement.lang=lang==='br'?'pt-BR':lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';trWalk(document.body);syncDrops();
 }
-load().then(()=>{document.querySelectorAll('#langsw span').forEach(s=>s.classList.toggle('on',s.dataset.l===lang));document.body.dataset.tr='1';document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';trWalk(document.body)});
+function setLang(l){lang=DICT[l]?l:'tr';cfg.lang=lang;draw();drawSettings();applyLang();queueSave()}
+// ---------------------------------------------------------------- sahne: Switch'te secili temanin (ya da duvar kagidinin) resmi
+// Renkler yaziyi bozmayacak sinirda tutulur: koyu modda en parlak, acik modda en koyu renk 4.5:1 kontrasti gecirir.
+const PAL={
+ dark:[{g:['#171a24','#10121a'],blue:['#176a9d','#11557f','#0d3f60'],pink:['#b4325a','#92274a','#6d1c38'],tile:['#8a5a10','#1c7a4a','#1a6f9e','#7a3f9a','#a63a3f','#4d5570','#1b7476','#9a4d14'],line:'#2c3242'},
+  {sky:['#220a47','#5b1a5c'],sun:['#a5511a','#b22c5c'],floor:['#260936','#14041f'],line:'#a02a78',cloud:'#7d2566',star:'#7a5c92'},
+  {sky:['#060e20','#0b2b36'],cur:['#137a55','#1a7196','#6b50b4'],hill:['#08202a','#050f18'],star:'#4a7275'},
+  {sky:['#0a1437','#1b2f66'],pal:['#7f6117','#a33749','#286a93','#367440'],star:'#786325',snow:'#5c6889',hill:['#22386f','#162650']}],
+ light:[{g:['#e9edf5','#d6dce8'],blue:['#6fc8f2','#93d7f7','#4fb4e4'],pink:['#ff94b0','#ffb2c6','#f27a9b'],tile:['#f3c04b','#6fd3a0','#73c5ee','#c79be6','#f58f93','#aab3c8','#6fcfd0','#f7a867'],line:'#bcc5d6'},
+  {sky:['#f3c6ea','#ffdcc2'],sun:['#ffc859','#ff8fae'],floor:['#f0c3e2','#f9e1f0'],line:'#e07dbd',cloud:'#fbe3ef',star:'#fff4fb'},
+  {sky:['#cfeaf0','#e6f5ee'],cur:['#58d6a4','#62bfec','#ae9af0'],hill:['#b4dcd8','#cfe9e4'],star:'#ffffff'},
+  {sky:['#cddafb','#e9eefc'],pal:['#e2b03c','#f17a8c','#62b6e6','#7fcf88'],star:'#d8b04e',snow:'#ffffff',hill:['#b3c6f2','#d2ddf8']}]};
+const TAU=Math.PI*2;
+function vgrad(x,y0,y1,a,b){const g=x.createLinearGradient(0,y0,0,y1);g.addColorStop(0,a);g.addColorStop(1,b);return g}
+function dot(x,cx,cy,r,f){x.beginPath();x.arc(cx,cy,r,0,TAU);x.fillStyle=f;x.fill()}
+function slab(x,a,b,w,h,r,f){x.beginPath();x.roundRect(a,b,w,h,r);x.fillStyle=f;x.fill()}
+const ART=[
+ // varsayilan: konsolun kendisi; solda mavi, sagda pembe, ortada tuslar
+ (x,w,h,p)=>{
+  const u=Math.max(h/820,w/1500);
+  x.fillStyle=vgrad(x,0,h,...p.g);x.fillRect(0,0,w,h);
+  x.save();x.translate(w/2,0);x.rotate(-.13);
+  const s=58*u,q=15*u,n=Math.ceil(w/(s+q)/2)+2;
+  for(let r=-3;r<5;r++)for(let c=-n;c<=n;c++){
+   x.globalAlpha=r<1?1:[1,.34,.13,.06,.03][r];slab(x,c*(s+q)-s/2,r*(s+q)-12*u,s,s,15*u,p.tile[((c*3+r*5)%8+8)%8]);
+   x.globalAlpha*=.55;slab(x,c*(s+q)-s*.2,r*(s+q)-12*u+s*.3,s*.4,s*.4,7*u,p.g[1])}
+  x.restore();x.globalAlpha=1;
+  const side=(dir,col,mark)=>{x.save();x.translate(dir<0?0:w,h/2);x.rotate(-.13);const e=Math.max(w*.115,46);
+   const X=v=>dir<0?v:-v,box=(a,b,ww,hh,r,f)=>slab(x,dir<0?a:-a-ww,b,ww,hh,r,f);
+   box(-400*u,-h,400*u+e+13*u,h*2,0,p.g[1]);box(-400*u,-h,400*u+e,h*2,0,col[0]);
+   box(e-26*u,-h,26*u,h*2,0,col[1]);
+   const cx=X(e*.36),y0=-h*.17;
+   for(const [r,f] of [[62,col[2]],[50,col[1]],[38,col[2]],[29,col[0]]])dot(x,cx,y0,r*u,f);
+   for(const [a,b] of [[0,-1],[1,0],[0,1],[-1,0]])dot(x,cx+a*36*u,h*.13+b*36*u,17*u,col[2]);
+   mark(X(e*.42));x.restore()};
+  side(-1,p.blue,cx=>slab(x,cx-20*u,-h*.36,40*u,9*u,4*u,p.blue[2]));
+  side(1,p.pink,cx=>{slab(x,cx-20*u,-h*.36,40*u,9*u,4*u,p.pink[2]);slab(x,cx-4.5*u,-h*.36-15.5*u,9*u,40*u,4*u,p.pink[2])});
+ },
+ // neon sahil
+ (x,w,h,p)=>{
+  const [a0,b0,r0,h0]=p.at||[.44,.2,.27,.52],hy=h*h0,cx=w*a0,cy=h*b0,R=Math.min(h*r0,w*.42);
+  x.fillStyle=vgrad(x,0,hy,...p.sky);x.fillRect(0,0,w,h);
+  for(let i=0;i<60;i++)dot(x,(i*263+57)%1280/1280*w,(i*131+23)%430/430*hy,i%3?1.1:2,p.star);
+  dot(x,cx,cy,R,vgrad(x,cy-R,cy+R,...p.sun));
+  if(!p.at){x.save();x.beginPath();x.arc(cx,cy,R+1,0,TAU);x.clip();x.fillStyle=vgrad(x,0,hy,...p.sky);
+  for(let i=0;i<9;i++)x.fillRect(cx-R,cy-R*.62+i*R*.19,R*2,R*(.016+i*.011));x.restore();
+  [[.02,.035,.2],[.2,.075,.16],[.6,.028,.24],[.72,.066,.3],[.05,.31,.12]].forEach(([a,b,c],i)=>slab(x,a*w,b*h,c*w,(i%2?9:13)*h/820,8,p.cloud))}
+  x.fillStyle=vgrad(x,hy,h,...p.floor);x.fillRect(0,hy,w,h-hy);
+  x.strokeStyle=p.line;x.lineWidth=2*h/820;x.beginPath();
+  for(let i=-14;i<=14;i++){x.moveTo(w/2+i*w*.022,hy);x.lineTo(w/2+i*w*.2,h)}
+  for(let k=0;k<9;k++){const y=hy+(h-hy)*(k/8)**2;x.moveTo(0,y);x.lineTo(w,y)}
+  x.globalAlpha=.75;x.stroke();x.globalAlpha=1;
+ },
+ // aurora
+ (x,w,h,p)=>{
+  x.fillStyle=vgrad(x,0,h,...p.sky);x.fillRect(0,0,w,h);
+  for(let i=0;i<70;i++)dot(x,(i*263+57)%1280/1280*w,(i*131+23)%600/600*h*.8,i%3?1:1.8,p.star);
+  const st=Math.max(5,w/190);
+  p.cur.forEach((c,L)=>{for(let X=0;X<w;X+=st){const t=X/w,
+    m=h*(.17+.09*L+.09*Math.sin(t*5+L*2.1)+.04*Math.sin(t*13+L)),H=h*(.3+.08*Math.sin(t*3.3+L*1.3)),
+    a=.2+.75*Math.abs(Math.sin(t*41+L*3)*Math.sin(t*9+L)),g=x.createLinearGradient(0,m-H,0,m+H*.45);
+    g.addColorStop(0,c+'00');g.addColorStop(.68,c+'ff');g.addColorStop(1,c+'00');x.globalAlpha=a;x.fillStyle=g;x.fillRect(X,m-H,st+.6,H*1.45)}});
+  x.globalAlpha=1;
+  if(p.hill)[0,1].forEach(k=>{x.beginPath();x.moveTo(0,h);for(let i=0;i<=40;i++){const t=i/40;x.lineTo(t*w,h*(.86+k*.06)-h*.05*Math.sin(t*7+k*2)-h*.022*Math.sin(t*23+k))}x.lineTo(w,h);x.fillStyle=p.hill[k];x.fill()});
+ },
+ // yilbasi
+ (x,w,h,p)=>{
+  const u=h/820;x.fillStyle=vgrad(x,0,h,...p.sky);x.fillRect(0,0,w,h);
+  for(let i=0;i<60;i++)dot(x,(i*263+57)%1280/1280*w,(i*131+23)%600/600*h*.8,i%3?1.2:2.2,p.star);
+  x.lineCap='round';
+  [[.09,.07,120,1],[.19,.27,80,0],[.47,-.01,105,2],[.68,.17,96,3],[.86,.06,130,0],[.97,.28,90,1],[.02,.36,90,2]].forEach(([a,b,r,c],k)=>{
+   x.strokeStyle=x.fillStyle=p.pal[c];const n=22;
+   for(let j=0;j<n;j++){const q=j*TAU/n+k,e=(j%2?1:.7)*r*u,X=a*w+Math.cos(q)*e,Y=b*h+Math.sin(q)*e;
+    x.lineWidth=2.6*u;x.beginPath();x.moveTo(a*w+Math.cos(q)*e*.34,b*h+Math.sin(q)*e*.34);x.lineTo(X,Y);x.stroke();dot(x,X,Y,4.4*u,p.pal[c])}});
+  if(p.hill)[0,1].forEach(k=>{x.beginPath();x.moveTo(0,h);for(let i=0;i<=40;i++){const t=i/40;x.lineTo(t*w,h*(.84+k*.07)-h*.045*Math.sin(t*6+k*2.4))}x.lineTo(w,h);x.fillStyle=p.hill[k];x.fill()});
+  for(let i=0;i<110;i++)dot(x,(i*173)%1280/1280*w,(i*97+31)%820/820*h,(1.2+i%4*.7)*u,p.snow);
+ }];
+// Tema dugmelerindeki kucuk resim: Switch ekraninin kendisi (arka plan, dokuz tus, calan sarki karti), oradaki renklerle
+const MINI=[{bg:['#07070a','#000000'],key:['#34343c','#1d1d23'],rim:'#ffffff28',ac:'#4a4080'},
+ {bg:['#1e0842','#962260'],key:['#7c287caa','#2e0c52b6'],rim:'#ff8cd782',ac:'#e848a0',art:1,p:{sky:['#1e0842','#8a2560'],sun:['#ffd66e','#ff6096'],floor:['#28063a','#0c0218'],line:'#d8489f',star:'#ffe6fa',at:[.367,.7,.208,.778]}},
+ {bg:['#040a1c','#08222c'],key:['#1c546096','#082030b0'],rim:'#8cffe46e',ac:'#28c8a0',art:2,p:{sky:['#040a1c','#08222c'],cur:['#3cffaa','#46beff','#aa6eff'],star:'#dcfff5'}},
+ {bg:['#060e2e','#18285a'],key:['#263a76a8','#0c163ab8'],rim:'#ffd87c8c',ac:'#c83246',art:3,p:{sky:['#060e2e','#18285a'],pal:['#ffd678','#ff6074','#7cccff','#b0ff9c'],star:'#ffe296',snow:'#dfe6ff'}}];
+function mini(cv,id){
+ const m=MINI[id];cv.width=640;cv.height=360;const x=cv.getContext('2d');x.scale(.5,.5);
+ if(m.p)ART[m.art](x,1280,720,m.p);else{x.fillStyle=vgrad(x,0,720,...m.bg);x.fillRect(0,0,1280,720)}
+ const box=(a,b,w,h,r,f)=>{slab(x,a,b,w,h,r,f);x.strokeStyle=m.rim;x.lineWidth=3;x.stroke()};
+ for(let i=0;i<9;i++){const a=150+i%3*214,b=46+Math.floor(i/3)*214;box(a,b,192,192,44,vgrad(x,b,b+192,...m.key))}
+ slab(x,54,84,8,502,4,'#ffffff30');slab(x,54,300,8,286,4,'#ffffff');
+ const gls=cfg.glass===true,ch=gls?516:672;
+ box(876,24,380,ch,40,vgrad(x,24,24+ch,m.ac+'d8','#0a0a0ee6'));slab(x,916,64,300,300,30,m.ac);slab(x,936,404,260,20,10,'#ffffffe0');slab(x,976,442,180,14,7,'#ffffff80');
+ slab(x,916,494,300,8,4,'#ffffff40');slab(x,916,494,120,8,4,'#ffffff');
+ if(gls){for(const a of [876,1006,1140])box(a,554,116,76,38,vgrad(x,554,630,...m.key));box(876,644,380,52,26,vgrad(x,644,696,...m.key));dot(x,1066,592,17,'#ffffff');slab(x,966,665,250,10,5,'#ffffff40');slab(x,966,665,150,10,5,'#ffffff')}
+ else dot(x,1066,584,40,'#ffffff');
+}
+let wall=null,sceneN=0,sceneT=0;
+const LUM=new Float32Array(256).map((_,i)=>{const c=i/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4});
+// kullanicinin resmi: cok parlak (acik modda cok koyu) noktalar yazi okunacak sinira cekilir
+function tame(img,dark){
+ const c=document.createElement('canvas');c.width=480;c.height=270;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,480,270);
+ const d=x.getImageData(0,0,480,270),a=d.data;
+ for(let i=0;i<a.length;i+=4){const Y=.2126*LUM[a[i]]+.7152*LUM[a[i+1]]+.0722*LUM[a[i+2]];
+  if(dark&&Y>.12){const k=(.12/Y)**.4167;a[i]*=k;a[i+1]*=k;a[i+2]*=k}
+  else if(!dark&&Y<.34)for(let n=0,y=Y;y<.34&&n<14;n++){for(let j=0;j<3;j++)a[i+j]+=(255-a[i+j])*.12+1;y=.2126*LUM[a[i]]+.7152*LUM[a[i+1]]+.0722*LUM[a[i+2]]}}
+ x.putImageData(d,0,0);return c;
+}
+function paint(cv,id,w,h,dark){cv.width=w;cv.height=h;ART[id](cv.getContext('2d'),w,h,PAL[dark?'dark':'light'][id])}
+function drawScene(fade){
+ const cvs=[$('scene'),$('scene2')],dark=NIGHT.matches,q=Math.min(devicePixelRatio||1,2),w=Math.round(innerWidth*q),h=Math.round(innerHeight*q),id=ART[cfg.theme]?Number(cfg.theme):0;
+ if(!w||!h)return;
+ if(fade)sceneN^=1;const c=cvs[sceneN];
+ if(wall){c.width=w;c.height=h;const s=Math.max(w/480,h/270),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(tame(wall,dark),(w-480*s)/2,(h-270*s)/2,480*s,270*s)}
+ else paint(c,id,w,h,dark);
+ c.classList.remove('off');cvs[sceneN^1].classList.add('off');
+ const f=$('fade'),fh=Math.round(64*q);f.width=w;f.height=fh;f.getContext('2d').drawImage(c,0,0,w,fh,0,0,w,fh);document.documentElement.dataset.scene=id;syncGlass();   // acik/koyu gecisinde cam da yeni moda uyar
+}
+function setWall(url){
+ if(!url){if(wall){wall=null;drawScene(true)}return}
+ const i=new Image();i.onload=()=>{wall=i;drawScene(true)};i.src=url;
+}
+$('app').addEventListener('scroll',()=>document.documentElement.classList.toggle('scrolled',$('app').scrollTop>4),{passive:true});
+addEventListener('resize',()=>{cancelAnimationFrame(sceneT);sceneT=requestAnimationFrame(()=>drawScene())});
+NIGHT.addEventListener('change',()=>drawScene());
+
+// ---------------------------------------------------------------- cam: her parcanin olcusune gore mercek haritasi
+// Kenardaki egim (disbukey yuzey, kirilma indisi 1.5) arkadaki resmi iceri dogru buker; ortasi duz kalir.
+const NS='http://www.w3.org/2000/svg',lensOf=new WeakMap();let lensN=0;
+function lensMap(w,h){
+ const R=Math.min(w,h)/2,B=R*.82,T=R*.95,base=R*.22,N=64,mag=[];
+ for(let i=0;i<=N;i++){const t=Math.max(i/N,.004),k=1-(1-t)**4,y=k**.25,s=(1-t)**3/k**.75*T/B,th=Math.atan(s),de=th-Math.asin(Math.sin(th)/1.5);mag.push((base+y*T)*Math.tan(de))}
+ const M=Math.max(...mag),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),d=x.createImageData(w,h),a=d.data;
+ for(let j=0,o=0;j<h;j++)for(let i=0;i<w;i++,o+=4){
+  const px=i+.5,py=j+.5,cx=Math.max(R,Math.min(w-R,px)),cy=Math.max(R,Math.min(h-R,py)),dx=px-cx,dy=py-cy,L=Math.hypot(dx,dy)||1,q=(R-L)/B;
+  let m=0;if(q<1){const f=Math.max(0,q)*N,i0=Math.floor(f);m=(mag[i0]+(mag[Math.min(N,i0+1)]-mag[i0])*(f-i0))/M}
+  a[o]=127.5-dx/L*m*127;a[o+1]=127.5-dy/L*m*127;a[o+2]=128;a[o+3]=255}
+ x.putImageData(d,0,0);return[c.toDataURL(),M*2];
+}
+function svg(n,o,...k){const e=document.createElementNS(NS,n);for(const a in o)e.setAttribute(a,o[a]);e.append(...k);return e}
+// Camin alti: arkadan gecen icerik yaziyla karisacak kadar parlaksa (acik modda koyuysa) yalnizca o noktalar yumusakca kapanir
+function guard(dark){const v=[];for(let i=0;i<=40;i++){const g=(i/40)**.4545;v.push((dark?(g>.385?(g-.385)/(g-.06):0):(g<.6?(.6-g)/(1-g):0)).toFixed(3))}return v.join(' ')}
+function lens(el){
+ const w=Math.round(el.offsetWidth),h=Math.round(el.offsetHeight),dark=NIGHT.matches,old=lensOf.get(el);if(!w||!h||(old&&old.w===w&&old.h===h&&old.dark===dark))return;
+ const [url,s]=lensMap(w,h),id='lens'+(++lensN),box={x:0,y:0,width:w,height:h};
+ const ch=(k,n,keep)=>[svg('feDisplacementMap',{in:'SourceGraphic',in2:'m',scale:(s*k).toFixed(2),xChannelSelector:'R',yChannelSelector:'G',result:'d'+n}),
+  svg('feColorMatrix',{in:'d'+n,type:'matrix',values:[0,1,2].map(r=>[0,1,2].map(c=>r===c&&r===keep?1:0).join(' ')+' 0 0').join(' ')+' 0 0 0 1 0',result:'c'+n})];
+ const f=svg('filter',{id,filterUnits:'userSpaceOnUse',primitiveUnits:'userSpaceOnUse','color-interpolation-filters':'sRGB',...box},
+  svg('feImage',{href:url,...box,preserveAspectRatio:'none',result:'m'}),
+  ...ch(1,0,0),...ch(.93,1,1),...ch(.86,2,2),   // renkler cok az ayri kirilir: kenarda ince renk ayrismasi
+  svg('feBlend',{in:'c0',in2:'c1',mode:'screen',result:'rg'}),svg('feBlend',{in:'rg',in2:'c2',mode:'screen',result:'img'}),
+  svg('feColorMatrix',{in:'img',type:'matrix','color-interpolation-filters':'linearRGB',values:`0 0 0 0 ${dark?.004:1} 0 0 0 0 ${dark?.005:1} 0 0 0 0 ${dark?.008:1} .2126 .7152 .0722 0 0`}),
+  svg('feComponentTransfer',{result:'veil'},svg('feFuncA',{type:'table',tableValues:guard(dark)})),
+  svg('feMerge',{},svg('feMergeNode',{in:'img'}),svg('feMergeNode',{in:'veil'})));
+ $('lenses').appendChild(f);el.style.setProperty('--lens',`url(#${id})`);lensOf.set(el,{w,h,dark,f});
+ if(old)requestAnimationFrame(()=>old.f.remove());
+}
+const sizes=new ResizeObserver(es=>{if(document.documentElement.classList.contains('lens'))es.forEach(e=>lens(e.target))});
+function syncGlass(){const on=glassMode()==='lens';document.querySelectorAll('.glass').forEach(g=>{sizes.observe(g);if(on)lens(g)})}
+function setGlass(on){try{localStorage.setItem('deckly.glass',on?'on':'off')}catch(e){}$('glassOn').checked=on;askGlass();syncGlass()}
+function setMotion(on){try{localStorage.setItem('deckly.motion',on?'on':'off')}catch(e){}$('moveOn').checked=on;still();askGlass()}
+function askGlass(){$('glassAsk').hidden=!((LOW.matches&&!glassPref())||(STILL.matches&&!motionPref()))}
+$('glassOn').checked=glassMode()!=='solid';$('moveOn').checked=!still();askGlass();
+LOW.addEventListener('change',()=>{syncGlass();$('glassOn').checked=glassMode()!=='solid';askGlass()});STILL.addEventListener('change',()=>{$('moveOn').checked=!still();askGlass()});
+// basinca cam esner ve basilan yer parlar; birakinca yay gibi doner
+let held=null,heldAt=0;
+addEventListener('pointerdown',e=>{const g=e.target.closest&&e.target.closest('.glass');if(!g||g.disabled)return;const r=g.getBoundingClientRect(),s=g.style;
+ s.setProperty('--px',e.clientX-r.left+'px');s.setProperty('--py',e.clientY-r.top+'px');s.setProperty('--sx',1+Math.min(.07,9/r.width));s.setProperty('--sy',1-Math.min(.09,3.4/r.height));
+ g.classList.add('press');held=g;heldAt=performance.now()});
+['pointerup','pointercancel','blur'].forEach(t=>addEventListener(t,()=>{if(!held)return;const g=held;held=null;setTimeout(()=>g.classList.remove('press'),Math.max(0,130-(performance.now()-heldAt)))}));
+
+// ---------------------------------------------------------------- sivi damla: secili sekmenin gostergesi
+// Iki ucu ayri yaylarla cekilir (ondeki uc once gider), hizlandikca arkasi incelir; ustundeki yazi damlanin kenarinda renk degistirir
+const drops=new Map();
+function seg(list){
+ let s=drops.get(list);
+ if(!s){const d=document.createElement('div');d.className='drop';d.setAttribute('aria-hidden','true');list.after(d);s={list,drop:d,x:null};drops.set(list,s);
+  new ResizeObserver(()=>aim(s,false)).observe(list)}
+ s.drop.replaceChildren(...[...list.children].map(b=>{const c=document.createElement('span');c.className='it';c.innerHTML=b.innerHTML;return c}));
+ aim(s,true);
+}
+function syncDrops(){drops.forEach(s=>[...s.list.children].forEach((b,i)=>{const c=s.drop.children[i];if(c&&c.textContent!==b.textContent)c.innerHTML=b.innerHTML}))}
+function shape(s){
+ const [a,b]=s.x,v=(s.v[0]+s.v[1])/2,k=Math.min(.42,Math.abs(v)/3600),R=s.R,rl=R*(v>0?1-k:1-k*.2),rr=R*(v>0?1-k*.2:1-k),cl=a+rl,cr=Math.max(cl+Math.abs(rl-rr)+.5,b-rr),nx=(rl-rr)/(cr-cl),ny=Math.sqrt(1-nx*nx),y=s.cy,f=n=>n.toFixed(2);
+ s.drop.style.clipPath=`path("M${f(cl+rl*nx)} ${f(y-rl*ny)}L${f(cr+rr*nx)} ${f(y-rr*ny)}A${f(rr)} ${f(rr)} 0 ${nx<0?1:0} 1 ${f(cr+rr*nx)} ${f(y+rr*ny)}L${f(cl+rl*nx)} ${f(y+rl*ny)}A${f(rl)} ${f(rl)} 0 ${nx>0?1:0} 1 ${f(cl+rl*nx)} ${f(y-rl*ny)}Z")`;
+}
+function aim(s,anim){
+ const on=s.list.querySelector('.on');s.drop.style.visibility=on&&on.offsetWidth?'visible':'hidden';if(!on||!on.offsetWidth)return;
+ s.t=[on.offsetLeft,on.offsetLeft+on.offsetWidth];s.R=on.offsetHeight/2;s.cy=on.offsetTop+s.R;
+ const sc=s.list.closest('.scroll'),r=on.getBoundingClientRect(),q=sc.getBoundingClientRect(),far=r.left<q.left?r.left-q.left-28:r.right>q.right?r.right-q.right+28:0;
+ if(far)sc.scrollBy({left:far,behavior:anim&&!still()?'smooth':'auto'});
+ if(!s.x||!anim||still()){if(s.run&&!still())return;s.x=[...s.t];s.v=[0,0];shape(s);return}
+ if(s.x[0]===s.t[0]&&s.x[1]===s.t[1]&&!s.run){shape(s);return}
+ s.fwd=s.t[0]+s.t[1]>s.x[0]+s.x[1]?1:0;if(s.run)return;s.run=true;let last=performance.now();
+ const tick=now=>{let dt=Math.min(.04,(now-last)/1000);last=now;
+  for(;dt>0;dt-=.004){const q=Math.min(dt,.004);for(const i of [0,1]){const lead=i===s.fwd,k=lead?380:190,c=lead?27:21.5;s.v[i]+=((s.t[i]-s.x[i])*k-s.v[i]*c)*q;s.x[i]+=s.v[i]*q}}
+  if([0,1].every(i=>Math.abs(s.t[i]-s.x[i])<.15&&Math.abs(s.v[i])<4)){s.x=[...s.t];s.v=[0,0];s.run=false;shape(s);return}
+  shape(s);requestAnimationFrame(tick)};
+ requestAnimationFrame(tick);
+}
+drawScene();seg(document.querySelector('#nav .list'));
+document.fonts.ready.then(()=>drops.forEach(s=>aim(s,false)));
+
+load().then(applyLang).catch(()=>{const s=$('stat');s.className='err';s.textContent='Sunucu kapalı'});
 </script>
 </html>

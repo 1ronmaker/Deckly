@@ -8,6 +8,8 @@ build/
 
 # Personal settings (icons, app paths, OBS password, ...) - never commit
 server/macros.json
+server/wallpaper.png
+server/view.json
 server/.deps_ok
 config.txt
 
@@ -21,3 +23,5 @@ Sunucuyu Baslat.bat
 Sunucuyu Kapat.bat
 debug.log
 *.log
+Deckly.exe
+server/deckly-server.log
